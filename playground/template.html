@@ -48,7 +48,7 @@
           <section>
             <h2>Install</h2>
             <div class="command">
-              <code id="install">npm i ./{{tarball}}</code
+              <code id="install">npm i {{tarball}}</code
               ><button
                 class="bare copy"
                 data-copy="install"
@@ -71,7 +71,15 @@
       </div>
       <footer>
         <span id="instruction">Move your pointer across the artwork.</span
-        ><span>Local playback &nbsp;/&nbsp; v{{version}}</span>
+        ><span
+          ><a
+            href="https://github.com/Xanawer/asciility#readme"
+            target="_blank"
+            rel="noopener noreferrer"
+            >GitHub ↗</a
+          >
+          &nbsp;/&nbsp; v{{version}}</span
+        >
       </footer>
     </main>
     <script>

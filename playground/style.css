@@ -272,6 +272,10 @@ p {
   color: #c6c3d1;
   font-size: 13px;
 }
+footer a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
 footer {
   margin: 21px 3px 0;
 }

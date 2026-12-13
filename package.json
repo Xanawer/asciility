@@ -60,7 +60,8 @@
     "build": "tsc -p tsconfig.json && esbuild dist/element.js --bundle --minify --target=es2022 --outfile=dist/ascii-player.js",
     "playground": "npm run build && node scripts/playground.mjs",
     "test": "npm run build && node --test tests/*.test.mjs",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "pages": "npm run build && node scripts/playground.mjs --pages && npm pack --ignore-scripts --pack-destination site"
   },
   "peerDependencies": {
     "asciify-engine": "^5.1.36",

@@ -7,7 +7,7 @@ import drift from './drift.json';
 const $ = (id) => document.getElementById(id);
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const sources = { drift, torus: torus() };
-let id = 'drift',
+let id = location.hash === '#torus' ? 'torus' : 'drift',
   react = true,
   player,
   playing = !motion.matches;
