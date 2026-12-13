@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Asciility · Playground</title>
+    <style>
+      /*CSS*/
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand">
+          <svg viewBox="0 0 28 28" fill="currentColor" aria-hidden="true">
+            <path
+              d="M12 0h4v8h-4zM12 20h4v8h-4zM0 12h8v4H0zM20 12h8v4h-8zM10 10h8v8h-8zM4 4h5v5H4zM19 4h5v5h-5zM4 19h5v5H4zM19 19h5v5h-5z"
+            /></svg
+          ><strong>Asciility</strong><span>Playground</span>
+        </div>
+        <input type="file" id="file" accept="image/gif,video/*" hidden /><button id="import">
+          <svg viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 13v7h16v-7" /></svg>Import clip
+        </button>
+      </header>
+      <div id="status" role="status" hidden></div>
+      <div class="workspace">
+        <article>
+          <div class="bar">
+            <div class="choices" role="group" aria-label="Source">
+              <button id="drift" aria-pressed="true">Drift</button
+              ><button id="torus" aria-pressed="false">Torus</button
+              ><button id="custom" hidden aria-pressed="false">Imported</button>
+            </div>
+            <button id="save" class="bare" title="Download the clip" aria-label="Download JSON">
+              <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 13v7h16v-7" /></svg
+              ><span>JSON</span>
+            </button>
+          </div>
+          <div class="preview"><div id="hero"></div></div>
+          <div class="bar bottom">
+            <button id="play" aria-label="Pause">
+              <svg viewBox="0 0 20 20"><path d="M4 3h4v14H4zM12 3h4v14h-4z" /></svg></button
+            ><span id="meta"></span
+            ><label><input id="effect" type="checkbox" checked />Repel</label>
+          </div>
+        </article>
+        <aside>
+          <section>
+            <h2>Install</h2>
+            <div class="command">
+              <code id="install">npm i ./{{tarball}}</code
+              ><button
+                class="bare copy"
+                data-copy="install"
+                aria-label="Copy install command"
+              ></button>
+            </div>
+          </section>
+          <section class="snippet">
+            <div class="bar">
+              <div class="choices" role="group" aria-label="Framework">
+                <button id="react" aria-pressed="true">React</button
+                ><button id="vanilla" aria-pressed="false">JavaScript</button>
+              </div>
+              <button class="bare copy" data-copy="code" aria-label="Copy code"></button>
+            </div>
+            <pre id="code"></pre>
+          </section>
+          <p id="hint"></p>
+        </aside>
+      </div>
+      <footer>
+        <span id="instruction">Move your pointer across the artwork.</span
+        ><span>Local playback &nbsp;/&nbsp; v{{version}}</span>
+      </footer>
+    </main>
+    <script>
+      /*JS*/
+    </script>
+  </body>
+</html>

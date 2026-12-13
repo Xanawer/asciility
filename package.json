@@ -1,0 +1,86 @@
+{
+  "name": "asciility",
+  "version": "0.1.0-alpha.0",
+  "description": "Embed timed ASCII clips and procedural animations in a web page.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Xanawer/asciility.git"
+  },
+  "homepage": "https://github.com/Xanawer/asciility#readme",
+  "bugs": {
+    "url": "https://github.com/Xanawer/asciility/issues"
+  },
+  "keywords": [
+    "ascii",
+    "animation",
+    "ascii-art",
+    "react",
+    "web-components"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "tag": "alpha",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "./dist/element.js",
+    "./dist/ascii-player.js"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "import": "./dist/react.js"
+    },
+    "./element": {
+      "types": "./dist/element.d.ts",
+      "import": "./dist/element.js"
+    },
+    "./presets": {
+      "types": "./dist/presets.d.ts",
+      "import": "./dist/presets.js"
+    },
+    "./effects": {
+      "types": "./dist/effects.d.ts",
+      "import": "./dist/effects.js"
+    },
+    "./convert": {
+      "types": "./dist/convert.d.ts",
+      "import": "./dist/convert.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && esbuild dist/element.js --bundle --minify --target=es2022 --outfile=dist/ascii-player.js",
+    "playground": "npm run build && node scripts/playground.mjs",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "asciify-engine": "^5.1.36",
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "asciify-engine": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "asciify-engine": "5.1.36",
+    "esbuild": "0.28.2",
+    "playwright": "1.66.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "6.0.3"
+  }
+}
