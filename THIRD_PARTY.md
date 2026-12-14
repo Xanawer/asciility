@@ -5,13 +5,24 @@ Latin variable WOFF2 from Google Fonts. Copyright 2020 The Archivo Project Autho
 See the [SIL Open Font License 1.1](playground/archivo/OFL.txt). The font is not
 included in artwork exports or the library runtime.
 
-The lettering module uses printable ASCII glyphs generated from these FIGlet fonts using figlet.js 1.13.0:
+## FIGlet typefaces
 
-- Big Money-nw: Nathan Bloomfield, 2007. Space widened by patorjk, June 17, 2007.
-- Standard: Glenn Chappell and Ian Chai, 1993, with changes by John Cowan and Paul Burton.
-- Small: Glenn Chappell, 1993, based on Standard, with changes by Paul Burton.
+Asciility compiles printable ASCII from [figlet.js 1.13.0](https://github.com/patorjk/figlet.js/tree/main/fonts) in full-width layout. Each face keeps its source name. The original font headers contain the authors’ notes. The three original string presets remain Big Money-nw, Standard and Small.
 
-The fonts use full-width layout. Asciility selects the printable subset without redesigning the glyphs. The Standard and Small headers allow modification if the modifier's name is placed on a comment line. Original font headers and comments: [figlet.js fonts](https://github.com/patorjk/figlet.js/tree/main/fonts).
+- Nathan Bloomfield: Big Money-nw (2007). Space widened by Patrick Gillespie (patorjk), June 17, 2007.
+- Glenn Chappell and Ian Chai: Standard. Additional changes by John Cowan and Paul Burton.
+- Glenn Chappell: Big, Bigfig, Block, Bubble, Digital, Lean, Mini, Script, Shadow, Slant, Small, Small Script, Small Shadow and Small Slant. Additional changes by Paul Burton.
+- Claude Martins: Avatar, Epic, Pyramid and Speed.
+- Frans P. de Vries: Doom, based on Big.
+- Brian Krog: Wavy. Mikhael Goikhman: Graceful. Nick Bryant: Slant Relief.
+- Myflix: Bear, Blocks, Broadway KB, Cards, Crazy, Dancing Font, Double Shorts, Ghost, Knob, Lil Devil, Modular, Soft, Sweet, Train and Varsity.
+- LG Beard: Braced, Chiseled, Ghoulish, Heart Left, Impossible, Merlin1, Merlin2, Small Caps and Twisted.
+- MJP (MikeChat): Cola, Fire Font-k, Fun Faces and Wet Letter. MikeChat and Myflix: Flipped and Puzzle.
+- Myflix and LG Beard: Flower Power. Nabis, LG Beard, Markus Gebhard and others: 3D Diagonal. Marcin Glinsky and others: ASCII New Roman.
+- Aaron Nolan: Filter. Bateau (lbm): Line Blocks. Ralph Bluecoat: Star Strips. Bpg: Swamp Land. Katerina L.: Muzzle. Thorned has no author in its header.
+- Oscar Cole: Font Font, free to use and distribute under the MIT license below.
+
+Patrick Gillespie also edited several JavE fonts in the collection. Where the FIGfont headers grant permission to modify with credit, Asciility names itself in each generated file. Changes by Asciility: select the 95 printable ASCII characters, right-pad uneven glyph rows, and supply a literal dollar sign when a font otherwise prints it as a blank. No FIGlet runtime is needed for playback.
 
 ## figlet
 

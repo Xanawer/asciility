@@ -1,5 +1,5 @@
 import { createAscii } from 'asciility';
-import { toSvg } from 'asciility/lettering';
+import { mountTypecase } from './typecase.js';
 import { mountPica } from './pica.js';
 import { proofStock, setGrid } from './proof.js';
 import { presets } from 'asciility/presets';
@@ -32,14 +32,10 @@ let ink = colors.Vermilion,
   open = '',
   react = true;
 $('install').textContent = install;
-const faces = document.querySelectorAll('[name="font"]');
-for (const face of faces) {
-  const sample = toSvg({ text: 'Aa', font: face.value, label: '' });
-  face.nextElementSibling.replaceChildren(
-    new DOMParser().parseFromString(sample, 'image/svg+xml').documentElement,
-  );
-  face.onchange = render;
-}
+const typecase = mountTypecase(() => {
+  render();
+  pica.edit();
+});
 $('picker').oninput = () => {
   ink = $('picker').value;
   render();
@@ -132,7 +128,7 @@ function render() {
   $('advice').hidden = !word;
   if (word) {
     const text = $('name').value.trim(),
-      font = document.querySelector('[name=font]:checked').value;
+      font = typecase.font();
     try {
       const options = { text, font, color: ink };
       const { svg, columns, lines } = wordmark(options);
@@ -195,6 +191,8 @@ function route() {
     selected = hash === 'custom' && clips.custom ? 'custom' : 'drift';
   } else mode = 'word';
   render();
+  if (hash === 'fonts') typecase.open();
+  else typecase.close();
 }
 function navigate(next) {
   if (location.hash !== '#' + next) history.pushState(null, '', '#' + next);
@@ -209,7 +207,7 @@ for (const k of ['drift', 'custom']) $(k).onclick = () => navigate(k);
 for (const k of ['name', 'density', 'effect']) $(k).oninput = render;
 $('name').addEventListener('input', pica.edit);
 $('panel').addEventListener('change', (event) => {
-  if (event.target.matches('select, input[type=radio], input[type=color]')) pica.edit();
+  if (event.target.matches('select, input[type=color]')) pica.edit();
 });
 $('inks').addEventListener('click', pica.edit);
 $('toggle').onclick = () => {
@@ -287,7 +285,7 @@ function closePanel() {
 }
 $('close').onclick = closePanel;
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !$('prompt').hidden) closePanel();
+  if (e.key === 'Escape' && !$('typecase').open && !$('prompt').hidden) closePanel();
 });
 for (const k of ['agent', 'code'])
   $(k).onclick = () => {

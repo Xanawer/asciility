@@ -105,26 +105,17 @@
             placeholder="Name or short phrase"
           />
         </div>
-        <fieldset id="fontfield">
-          <legend>Typeface</legend>
-          <label
-            ><input type="radio" name="font" value="big-money" checked />Big Money-nw<span
-              class="sample"
-              aria-hidden="true"
-            ></span
-          ></label>
-          <label
-            ><input type="radio" name="font" value="standard" />Standard<span
-              class="sample"
-              aria-hidden="true"
-            ></span
-          ></label>
-          <label
-            ><input type="radio" name="font" value="small" />Small<span
-              class="sample"
-              aria-hidden="true"
-            ></span
-          ></label>
+        <fieldset id="fontfield" aria-labelledby="fontlabel">
+          <legend>
+            <span id="fontlabel">Typeface</span>
+            <button id="browse" aria-haspopup="dialog" aria-controls="typecase">
+              <svg aria-hidden="true" viewBox="0 0 20 20">
+                <path d="M2 3h16v14H2zM2 10h16M7.3 3v14M12.7 3v14" />
+              </svg>
+              <span id="browse-label">Browse all</span>
+            </button>
+          </legend>
+          <div id="quick-fonts"></div>
         </fieldset>
         <label id="presetbar" hidden>Preset<select id="preset"></select></label>
         <div id="clipbar" hidden>
@@ -233,6 +224,43 @@
         ></textarea>
       </label>
     </section>
+    <dialog id="typecase" aria-labelledby="type-title">
+      <div class="type-head">
+        <h2 id="type-title">Type specimens</h2>
+        <button id="dismiss-types" aria-label="Close typefaces">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3l14 14M17 3L3 17" /></svg>
+        </button>
+      </div>
+      <div class="type-tools">
+        <label class="find-type">
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <circle cx="8" cy="8" r="6" />
+            <path d="M12.5 12.5L18 18" />
+          </svg>
+          <input
+            id="font-search"
+            type="search"
+            aria-label="Search typefaces"
+            placeholder="Search typefaces"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </label>
+        <select id="font-style" aria-label="Filter by style">
+          <option value="">All styles</option>
+        </select>
+        <span id="font-count" role="status"></span>
+      </div>
+      <div class="type-pages">
+        <div id="specimens" role="group" aria-label="Choose a typeface"></div>
+        <p id="no-fonts" hidden>
+          No matching typefaces. <button id="reset-types">Clear filters</button>
+        </p>
+      </div>
+      <div class="type-foot">
+        <span id="sample-note"></span><span>Choose a face to use it</span>
+      </div>
+    </dialog>
     <footer>
       <span>Files stay in your browser</span>
       <button type="button" id="pica-toggle" aria-controls="pica">Hide Pica</button>

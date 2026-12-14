@@ -14,6 +14,7 @@ import { AsciiScene, AsciiTorus } from 'asciility/react';
 import { AsciiText } from 'asciility/text';
 import { presets, preset } from 'asciility/presets';
 import { renderText, toSvg, fonts } from 'asciility/lettering';
+import { fonts as fontIds, typefaces } from 'asciility/fonts';
 import { htmlFragment } from '../dist/exports.js';
 
 let browser;
@@ -70,7 +71,11 @@ test('lettering: build-time fonts, SSR and standalone SVG agree on grid and esca
   assert.throws(() => renderText('Hi', 'bad-font'), /font/);
 });
 test('preset catalog and CLI are consistent, animated, deterministic and server-renderable', () => {
-  assert.deepEqual(JSON.parse(cli('list', '--json')), { version: pkg.version, fonts, presets });
+  assert.deepEqual(JSON.parse(cli('list', '--json')), {
+    version: pkg.version,
+    fonts: fontIds,
+    presets,
+  });
   for (const id of Object.keys(presets)) {
     const s = preset(id, { columns: 78 });
     assert.equal(s.render(0), s.render(0));
@@ -425,4 +430,104 @@ test('typing triggers a short reaction, then the heart receipt takes priority an
   assert.equal(await cat.textContent(), ready);
   await p.clock.fastForward(30000);
   assert.equal(await cat.textContent(), ready);
+});
+
+test('type case: all 64 font imports cover printable ASCII and match their catalog specimens', async () => {
+  assert.deepEqual(fontIds.slice(0, 3), fonts);
+  assert.equal(fontIds.length, 64);
+  const phrases = new Set();
+  for (const id of fontIds) {
+    const { default: face } = await import(`asciility/fonts/${id}`);
+    assert.equal(face, typefaces[id]);
+    assert.equal(face.id, id);
+    assert.equal(face.glyphs.length, 95);
+    for (let c = 33; c <= 126; c++) {
+      const glyph = renderText(String.fromCharCode(c), face);
+      assert(glyph.trim(), `${id}: ${c}`);
+      assert.match(glyph, /^[ -~\n]+$/);
+    }
+    const text = 'Asciility';
+    phrases.add(renderText(text, face));
+    const svg = toSvg({ text, font: face });
+    const html = renderToStaticMarkup(h(AsciiText, { text, font: face }));
+    assert.equal(html.match(/viewBox="[^"]+"/)[0], svg.match(/viewBox="[^"]+"/)[0]);
+    if (fonts.includes(id)) assert.equal(svg, toSvg({ text, font: id }));
+  }
+  assert.equal(phrases.size, fontIds.length);
+  assert.equal(cli('fonts').trim().split('\n').length, fontIds.length);
+  assert.equal(
+    cli('text', 'Pica', '--font', '3d-diagonal').trim(),
+    toSvg({ text: 'Pica', font: typefaces['3d-diagonal'] }),
+  );
+  assert.throws(() => cli('text', 'test', '--font', 'constructor'), /Unknown font/);
+});
+
+test('type case: keyboard search, styles, clear, choose and cancel keep the correct proof', async (t) => {
+  const p = await start(t);
+  await p.fill('#name', 'Hello');
+  await p.click('#browse');
+  assert.equal(await p.locator('#specimens button:visible').count(), fontIds.length);
+  assert.equal(await p.textContent('#sample-note'), 'Proof: Hello');
+  await p.selectOption('#font-style', 'Framed');
+  assert.equal(await p.locator('#specimens button:visible').count(), 8);
+  await p.fill('#font-search', 'slant');
+  assert(await p.isVisible('#reset-types'));
+  await p.click('#reset-types');
+  await p.fill('#font-search', '3d diag');
+  await p.press('#font-search', 'ArrowDown');
+  assert.equal(await p.evaluate(() => document.activeElement.dataset.id), '3d-diagonal');
+  await p.keyboard.press('Enter');
+  await p.waitForSelector('#typecase', { state: 'hidden' });
+  const proof = async () => p.locator('#picture text').allTextContents();
+  const rows = renderText('Hello', typefaces['3d-diagonal']).split('\n').filter(Boolean);
+  assert.deepEqual(await proof(), rows);
+  assert.equal(await p.locator('#quick-fonts input').count(), 3);
+  await p.click('#code');
+  await p.click('#browse');
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('#typecase', { state: 'hidden' });
+  assert.deepEqual(await proof(), rows);
+  assert(await p.isVisible('#prompt'));
+  await p.waitForFunction(() => document.activeElement.id === 'browse');
+  await p.fill('#name', '');
+  await p.click('#browse');
+  await p.click('[data-id=cards]');
+  assert(await p.isDisabled('#action'));
+  await p.fill('#name', 'New');
+  await p.click('#browse');
+  assert.equal(await p.textContent('#sample-note'), 'Proof: New');
+  assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+});
+
+test('extra face travels with SVG, agent prompt, ZIP and runnable snippets without bundling the catalog', async (t) => {
+  const p = await start(t);
+  await p.goto(`${url}#fonts`);
+  await p.click('[data-id=slant]');
+  await p.fill('#name', 'A & B');
+  const svg = toSvg({ text: 'A & B', font: typefaces.slant, color: '#db3a24' });
+  assert.equal((await getFile(p, '#action')).toString(), svg);
+  await p.click('#agent');
+  assert((await p.inputValue('#task')).includes(svg));
+  await p.click('#code');
+  for (const react of [true, false]) {
+    await p.click(react ? '#react' : '#vanilla');
+    const code = await p.inputValue('#task');
+    assert(code.includes("from 'asciility/fonts/slant'"));
+    assert(code.length < 500);
+    await runCode(p, code, react);
+    const files = unzipSync(await getFile(p, '#zip'));
+    assert.equal(strFromU8(files['a-b.svg']), svg);
+    assert.equal(strFromU8(files[react ? 'Wordmark.tsx' : 'artwork.js']), code);
+    const result = await build({
+      bundle: true,
+      write: false,
+      metafile: true,
+      external: ['react', 'react/*'],
+      jsx: 'automatic',
+      stdin: { contents: code, loader: 'tsx', resolveDir: process.cwd() },
+    });
+    const inputs = Object.keys(result.metafile.inputs);
+    assert(inputs.some((f) => f.endsWith('/fonts/slant.js')));
+    assert(!inputs.some((f) => f.endsWith('/typefaces.js') || f.endsWith('/fonts/cards.js')));
+  }
 });

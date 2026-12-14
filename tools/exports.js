@@ -22,13 +22,24 @@ function clipCode(clip, asset) {
   if (asset) return `import frames from './${asset}';\n`;
   return `\nconst frames = ${js(clip)};\n`;
 }
+// Never serialize a face's full glyph table into a code snippet.
+function fontCode(font) {
+  return typeof font === 'string'
+    ? { load: '', value: js(font) }
+    : {
+        load: `import face from 'asciility/fonts/${font.id}';\n`,
+        value: 'face',
+      };
+}
 export function component(scene, asset) {
-  if ('text' in scene)
+  if ('text' in scene) {
+    const { load, value } = fontCode(scene.font);
     return `import { AsciiText } from 'asciility/text';
-
+${load}
 export default function Wordmark() {
-  return <AsciiText text={${js(scene.text)}} font={${js(scene.font)}} color={${js(scene.color)}} />;
+  return <AsciiText text={${js(scene.text)}} font={${value}} color={${js(scene.color)}} />;
 }`;
+  }
   const { clip, ...opts } = scene;
   const attributes = Object.entries(opts)
     .map(([key, value]) => `${key}={${js(value)}}`)
@@ -44,8 +55,13 @@ export default function AsciiArtwork() {
 }`;
 }
 export function javascript(scene, asset) {
-  if ('text' in scene)
-    return `import { toSvg } from 'asciility/lettering';\n\nconst svg = toSvg(${js(scene)});\ndocument.body.insertAdjacentHTML('beforeend', svg);`;
+  if ('text' in scene) {
+    const { load, value } = fontCode(scene.font);
+    return `import { toSvg } from 'asciility/lettering';
+${load}
+const svg = toSvg({ text: ${js(scene.text)}, font: ${value}, color: ${js(scene.color)} });
+document.body.insertAdjacentHTML('beforeend', svg);`;
+  }
   const { clip, ...opts } = scene;
   return `import { mountScene } from 'asciility/embed';
 ${clipCode(clip, asset)}

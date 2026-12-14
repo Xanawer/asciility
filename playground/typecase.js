@@ -1,0 +1,190 @@
+import { fonts, typefaces } from 'asciility/fonts';
+import { fonts as builtins, toSvg } from 'asciility/lettering';
+
+const $ = (id) => document.getElementById(id);
+function specimen(text, font) {
+  const svg = toSvg({ text, font, label: '' });
+  return new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
+}
+
+export function mountTypecase(onChoose) {
+  const book = $('typecase'),
+    search = $('font-search'),
+    style = $('font-style');
+  const grid = $('specimens'),
+    pages = grid.parentElement,
+    quick = $('quick-fonts');
+  // Start with a varied spread before the alphabetical index.
+  const spread = [
+    'big-money',
+    'slant',
+    'cards',
+    'standard',
+    'modular',
+    'script',
+    'train',
+    '3d-diagonal',
+    'small',
+  ];
+  const order = [...spread, ...fonts.filter((id) => !spread.includes(id)).sort()];
+  const recent = [...builtins];
+  let current = recent[0];
+  $('browse-label').textContent = `Browse all ${fonts.length}`;
+  for (const name of new Set(fonts.map((id) => typefaces[id].style)))
+    style.add(new Option(name, name));
+
+  function quickPicks() {
+    quick.replaceChildren(
+      ...recent.map((id) => {
+        const face = typefaces[id];
+        const row = document.createElement('label');
+        const input = document.createElement('input');
+        input.type = 'radio';
+        input.name = 'font';
+        input.value = id;
+        input.checked = id === current;
+        input.onchange = () => {
+          current = id;
+          onChoose();
+        };
+        const sample = document.createElement('span');
+        sample.className = 'sample';
+        sample.setAttribute('aria-hidden', 'true');
+        sample.append(specimen('Aa', face));
+        row.append(input, face.name, sample);
+        return row;
+      }),
+    );
+  }
+  quickPicks();
+
+  function choose(id) {
+    // Retain the preceding choices for quick comparison. Arrowing through the
+    // radios never reorders them and never changes the open specimen book.
+    if (!recent.includes(id)) {
+      const previous = recent.filter((key) => key !== current);
+      recent.splice(0, recent.length, id, current, previous[0]);
+    }
+    current = id;
+    quickPicks();
+    book.close();
+    onChoose();
+  }
+
+  let sampleText,
+    results = [];
+  function focusItem(index) {
+    const target = results[index];
+    if (!target) return;
+    for (const button of results) button.tabIndex = button === target ? 0 : -1;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'nearest' });
+  }
+  // Render one sheet on demand, not 64 specimens on every keystroke in the editor.
+  function populate(text) {
+    if (sampleText === text) return;
+    sampleText = text;
+    grid.replaceChildren(
+      ...order.map((id) => {
+        const face = typefaces[id];
+        const button = document.createElement('button');
+        button.dataset.id = id;
+        button.onclick = () => choose(id);
+        const art = specimen(text, face);
+        const label = document.createElement('span');
+        label.textContent = face.name;
+        const size = document.createElement('small');
+        size.textContent = `${art.width.baseVal.value / 6} × ${art.height.baseVal.value / 11}`;
+        button.append(art, label, size);
+        return button;
+      }),
+    );
+  }
+  const normalize = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+  function filter() {
+    const query = normalize(search.value);
+    results = [];
+    for (const button of grid.children) {
+      const { id } = button.dataset,
+        face = typefaces[id];
+      button.hidden =
+        (style.value && face.style !== style.value) || !normalize(face.name).includes(query);
+      button.setAttribute('aria-pressed', String(id === current));
+      button.tabIndex = -1;
+      if (!button.hidden) results.push(button);
+    }
+    const selected = results.find((b) => b.dataset.id === current);
+    if (results.length) (selected || results[0]).tabIndex = 0;
+    $('font-count').textContent = `${results.length} of ${fonts.length}`;
+    $('no-fonts').hidden = !!results.length;
+    pages.scrollTop = 0;
+  }
+  function reset() {
+    search.value = '';
+    style.value = '';
+    filter();
+  }
+  function open() {
+    if (book.open) return;
+    search.placeholder = innerWidth < 380 ? 'Search' : 'Search typefaces';
+    const name = $('name').value.trim();
+    const text = /^[ -~]+$/.test(name) ? name : 'Asciility';
+    populate(text);
+    $('sample-note').textContent = `Proof: ${text}`;
+    reset();
+    book.showModal();
+    // Keep the on-screen keyboard closed until the visitor requests search.
+    if (matchMedia('(pointer:fine)').matches) search.focus();
+    else $('dismiss-types').focus();
+    const active = grid.querySelector('[aria-pressed=true]');
+    active.scrollIntoView({ block: 'nearest' });
+  }
+  $('browse').onclick = open;
+  $('dismiss-types').onclick = () => book.close();
+  book.onclose = () => {
+    if (location.hash === '#fonts') history.replaceState(null, '', '#word');
+    if (!$('fontfield').hidden) $('browse').focus({ preventScroll: true });
+  };
+  book.onclick = (e) => {
+    if (e.target === book) book.close();
+  };
+  $('reset-types').onclick = () => {
+    reset();
+    search.focus();
+  };
+  search.oninput = filter;
+  style.onchange = filter;
+  search.onkeydown = (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'Enter') {
+      e.preventDefault();
+      if (e.key === 'Enter') {
+        const exact = results.find(
+          (b) => normalize(typefaces[b.dataset.id].name) === normalize(search.value),
+        );
+        (exact || results[0])?.click();
+      } else focusItem(0);
+    }
+  };
+  grid.onkeydown = (e) => {
+    const i = results.indexOf(e.target);
+    if (i < 0) return;
+    const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+    const next = {
+      ArrowLeft: i - 1,
+      ArrowRight: i + 1,
+      ArrowUp: i - columns,
+      ArrowDown: i + columns,
+      Home: 0,
+      End: results.length - 1,
+    };
+    if (!Object.hasOwn(next, e.key)) return;
+    e.preventDefault();
+    if (e.key === 'ArrowUp' && i < columns) search.focus();
+    else focusItem(next[e.key]);
+  };
+  return {
+    open,
+    close: () => book.close(),
+    font: () => (builtins.includes(current) ? current : typefaces[current]),
+  };
+}

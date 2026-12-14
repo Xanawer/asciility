@@ -13,6 +13,7 @@
 | I want to… | Start here |
 | --- | --- |
 | Put my name in ASCII on a page | [Type a wordmark](https://xanawer.github.io/asciility/#word) and download the SVG. No script or webfont. |
+| Compare typefaces | [Open the specimen book](https://xanawer.github.io/asciility/#fonts). Search 64 faces by name or narrow them down by style. |
 | Embed an interactive animation | [Try the ring](https://xanawer.github.io/asciility/#torus), choose from ten presets, then **Copy HTML** or **Download HTML**. The player is included. |
 | Convert a GIF or video | [Try Drift](https://xanawer.github.io/asciility/#drift) (72 frames in 4 seconds) or choose **Import clip**. Conversion happens in your browser. |
 | Use React or JavaScript | Choose **View code**. Copy the install command and the example. Clip snippets include their frames. |
@@ -60,7 +61,7 @@ To play Pica on your own site, use [pica.json](https://xanawer.github.io/asciili
 This ESM alpha installs directly from GitHub Pages, not the npm registry:
 
 ```sh
-npm install https://xanawer.github.io/asciility/asciility-0.1.0-alpha.2.tgz
+npm install https://xanawer.github.io/asciility/asciility-0.1.0-alpha.3.tgz
 ```
 
 The package includes TypeScript declarations. React and the converter are optional peers. A plain JavaScript site needs neither.
@@ -71,6 +72,8 @@ After installing, run these from the project root. The CLI uses Node 22.15+ and 
 
 ```sh
 npx asciility list --json
+npx asciility fonts
+npx asciility text "Pica" --font slant -o slant.svg
 npx asciility text "James Lim" --font big-money -o name.svg
 npx asciility preset torus --interactive -o ring.html
 npx asciility add waves -o AsciiArtwork.tsx
@@ -79,7 +82,7 @@ npx asciility add waves -o AsciiArtwork.tsx
 `add` generates React source. Import the component where you want it. For a one-off SVG without adding anything to your dependencies:
 
 ```sh
-npm exec --package=https://xanawer.github.io/asciility/asciility-0.1.0-alpha.2.tgz -- asciility text "Hi" -o hi.svg
+npm exec --package=https://xanawer.github.io/asciility/asciility-0.1.0-alpha.3.tgz -- asciility text "Hi" -o hi.svg
 ```
 
 For local conversion, install Playwright alongside Asciility and use a short clip. The CLI runs Chromium with network requests blocked. `embed` packages the JSON and player into a single HTML file.
@@ -194,13 +197,29 @@ The poster appears in the initial HTML. Visitors who prefer reduced motion won't
 
 ## Static ASCII lettering
 
-Use `text` for a single line of printable ASCII (up to 256 characters). Choose `big-money` (Big Money-nw), `standard` or `small`. The default is `big-money`. Without React, use `renderText` for rows or `toSvg` for a complete SVG:
+Type a name in [Print Shop](https://xanawer.github.io/asciility/#word) and choose **Browse all 64**. Each specimen shows the same text and its dimensions in columns and rows. Search by name, or filter by Classic, Compact, Block, Slanted, Depth, Script, Framed or Playful. Arrow keys move between specimens. Enter selects a face and Escape cancels.
+
+Use `text` for one line of printable ASCII (up to 256 characters). The three built-in names are `big-money` (Big Money-nw), `standard` and `small`. The default is `big-money`. For any other face, import it by ID and pass the object as `font`:
+
+```tsx
+import { AsciiText } from 'asciility/text';
+import slant from 'asciility/fonts/slant';
+
+export function Title() {
+  return <AsciiText text="James Lim" font={slant} />;
+}
+```
+
+Find IDs with `npx asciility fonts` or in the [catalog](https://xanawer.github.io/asciility/catalog.json). For a dynamic picker, `import { typefaces } from 'asciility/fonts'` loads the whole set. For one wordmark, use the individual import above or download the SVG. Neither needs the full catalog.
+
+Without React, `renderText` returns plain text and `toSvg` returns an SVG string:
 
 ```js
 import { renderText, toSvg } from 'asciility/lettering';
+import cards from 'asciility/fonts/cards';
 
 const art = renderText('Hi', 'small');
-const svg = toSvg({ text: 'Hi', font: 'standard', color: '#134840' });
+const svg = toSvg({ text: 'Hi', font: cards, color: '#134840' });
 ```
 
 For an existing drawing, pass `art` instead of `text`:
@@ -347,7 +366,7 @@ npm pack            # build the installable tarball
 To test a local build in another app, copy the `.tgz` into the app's directory and run:
 
 ```sh
-npm install ./asciility-0.1.0-alpha.2.tgz
+npm install ./asciility-0.1.0-alpha.3.tgz
 ```
 
 `npm run pages` builds the public playground, HTML player, sample clip and package archive in `site/`. The offline playground uses the same public imports. Its embedded clip and converter are not part of the player bundle.

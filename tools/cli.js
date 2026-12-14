@@ -4,17 +4,19 @@ import { writeFile, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { extname } from 'node:path';
 import { preset, presets } from './presets.js';
-import { fonts, renderText, toSvg } from './lettering.js';
+import { renderText, toSvg } from './lettering.js';
+import { fonts, typefaces } from './typefaces.js';
 import { component, documentHtml } from './exports.js';
 import { parseClip } from './clip.js';
 const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 const help = `Asciility ${pkg.version} — no install in the destination project needed for SVG or HTML
-  asciility text "James Lim" [--font big-money|small|standard] [--color '#123456'] [-o name.svg]
+  asciility text "James Lim" [--font id] [--color '#123456'] [-o name.svg]
   asciility text "Hi" --raw
   asciility preset torus [--interactive] [--columns 78] [-o ring.html]
   asciility add waves [-o AsciiArtwork.tsx]   Print or write a React component (needs asciility)
   asciility convert movie.mp4 [--columns 112] [-o movie.json]   Requires Playwright + Chromium
   asciility embed movie.json [--interactive] [-o movie.html]
+  asciility fonts             List typeface IDs, names and styles
   asciility list [--json]
 Write to stdout by default. Existing files are never overwritten.`;
 
@@ -67,6 +69,12 @@ async function main() {
   });
   if (v.version) return console.log(pkg.version);
   if (v.help || !command) return console.log(help);
+  if (command === 'fonts')
+    return console.log(
+      Object.values(typefaces)
+        .map(({ id, name, style }) => `${id}\t${name}\t${style}`)
+        .join('\n'),
+    );
   if (command === 'list')
     return console.log(
       v.json
@@ -85,9 +93,11 @@ async function main() {
   let result;
   if (command === 'text') {
     if (!input.trim()) throw new Error('Provide a non-empty name or phrase.');
-    result = v.raw
-      ? renderText(input, v.font)
-      : toSvg({ text: input, font: v.font, color: v.color });
+    const id = v.font ?? 'big-money';
+    if (!Object.hasOwn(typefaces, id))
+      throw new Error(`Unknown font: ${id}. Run asciility fonts to see available IDs.`);
+    const font = typefaces[id];
+    result = v.raw ? renderText(input, font) : toSvg({ text: input, font, color: v.color });
   } else if (command === 'convert') {
     if (!['.gif', '.mp4', '.webm', '.mov'].includes(extname(input).toLowerCase()))
       throw new Error('Use a GIF or video file.');

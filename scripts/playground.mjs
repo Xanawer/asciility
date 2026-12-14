@@ -45,10 +45,11 @@ if (pages) {
   await writeFile('site/.nojekyll', '');
   await copyFile('llms.txt', 'site/llms.txt');
   const { presets } = await import('asciility/presets');
-  const { fonts } = await import('asciility/lettering');
+  const { fonts, typefaces } = await import('asciility/fonts');
+  const specimens = Object.values(typefaces).map(({ id, name, style }) => ({ id, name, style }));
   await writeFile(
     'site/catalog.json',
-    JSON.stringify({ version, tarball, presets, fonts }, null, 2),
+    JSON.stringify({ version, tarball, presets, fonts, specimens }, null, 2),
   );
 }
 await writeFile(`${output}/index.html`, html);

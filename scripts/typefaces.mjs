@@ -1,0 +1,63 @@
+// In proof order. The first three are the original string presets in /lettering.
+export const styles = {
+  Classic: ['Big Money-nw', 'Standard', 'Small', 'Big', 'Doom', 'Varsity', 'Graceful', 'Epic'],
+  Compact: [
+    'Mini',
+    'Small Shadow',
+    'Small Slant',
+    'Bigfig',
+    'Broadway KB',
+    'Double Shorts',
+    'Wavy',
+    'Thorned',
+  ],
+  Block: ['Modular', 'Avatar', 'Block', 'Braced', 'Soft', 'Knob', 'Line Blocks', 'Star Strips'],
+  Slanted: [
+    'Slant',
+    'Speed',
+    'Lean',
+    'Slant Relief',
+    'Dancing Font',
+    'Chiseled',
+    'Filter',
+    'Wet Letter',
+  ],
+  Depth: [
+    '3D Diagonal',
+    'Shadow',
+    'Impossible',
+    'Twisted',
+    'Swamp Land',
+    'Merlin1',
+    'Merlin2',
+    'Blocks',
+  ],
+  Script: [
+    'Script',
+    'Small Script',
+    'ASCII New Roman',
+    'Cola',
+    'Sweet',
+    'Crazy',
+    'Flower Power',
+    'Small Caps',
+  ],
+  Framed: ['Cards', 'Digital', 'Bubble', 'Train', 'Pyramid', 'Heart Left', 'Puzzle', 'Bear'],
+  Playful: [
+    'Ghost',
+    'Fire Font-k',
+    'Fun Faces',
+    'Ghoulish',
+    'Lil Devil',
+    'Muzzle',
+    'Flipped',
+    'Font Font',
+  ],
+};
+export const typefaces = Object.entries(styles).flatMap(([style, names]) =>
+  names.map((name) => ({
+    id: name === 'Big Money-nw' ? 'big-money' : name.toLowerCase().replaceAll(' ', '-'),
+    name,
+    style,
+  })),
+);

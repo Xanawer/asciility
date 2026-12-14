@@ -1,15 +1,27 @@
 import { glyphs } from './fonts.js';
 
+/** Built-in names for the lightweight path. Import additional faces from asciility/fonts/<id>. */
 export const fonts = ['big-money', 'standard', 'small'] as const;
 export type FontName = (typeof fonts)[number];
 
+export interface Typeface {
+  readonly id: string;
+  readonly name: string;
+  readonly style: string;
+  readonly glyphs: readonly (readonly string[])[];
+}
+export type Font = FontName | Typeface;
+
 /** Generate a printable, single-line ASCII banner with full-width FIGlet glyphs. */
-export function renderText(text: string, font: FontName = 'big-money'): string {
-  if (!fonts.includes(font)) throw new RangeError(`Choose a font: ${fonts.join(', ')}`);
+export function renderText(text: string, font: Font = 'big-money'): string {
+  if (typeof font === 'string' && !fonts.includes(font))
+    throw new RangeError(
+      `Choose a font: ${fonts.join(', ')}, or import a face from asciility/fonts/<id>.`,
+    );
   if (typeof text !== 'string' || /[^ -~]/.test(text))
     throw new TypeError('Use one line of printable ASCII text.');
   if (text.length > 256) throw new RangeError('Use up to 256 characters.');
-  const face = glyphs[font];
+  const face = typeof font === 'string' ? glyphs[font] : font.glyphs;
   const letters = Array.from(text, (c) => face[c.charCodeAt(0) - 32]!);
   return face[0]!
     .map((_, row) =>
@@ -23,7 +35,7 @@ export function renderText(text: string, font: FontName = 'big-money'): string {
 }
 
 export type Lettering = (
-  | { text: string; font?: FontName; art?: never }
+  | { text: string; font?: Font; art?: never }
   | { art: string | readonly string[]; text?: never; font?: never }
 ) & { label?: string };
 
