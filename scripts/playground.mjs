@@ -1,6 +1,7 @@
 import { build } from 'esbuild';
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
+import { picaClip } from '../playground/pica-frames.js';
 
 const read = (path) => readFile(path, 'utf8');
 const { name, version } = JSON.parse(await read('package.json'));
@@ -40,6 +41,7 @@ if (pages) {
   await mkdir(output, { recursive: true });
   await copyFile('dist/ascii-player.js', 'site/ascii-player.js');
   await copyFile('playground/drift.json', 'site/drift.json');
+  await writeFile('site/pica.json', JSON.stringify(picaClip()));
   await writeFile('site/.nojekyll', '');
   await copyFile('llms.txt', 'site/llms.txt');
   const { presets } = await import('asciility/presets');

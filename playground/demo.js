@@ -1,5 +1,6 @@
 import { createAscii } from 'asciility';
 import { toSvg } from 'asciility/lettering';
+import { mountPica } from './pica.js';
 import { proofStock, setGrid } from './proof.js';
 import { presets } from 'asciility/presets';
 import { sceneSource, sceneLabel } from 'asciility/embed';
@@ -20,6 +21,7 @@ const colors = {
   White: '#ffffff',
 };
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
+const pica = mountPica($('pica'), $('pica-toggle'), motion);
 const clips = { drift };
 let ink = colors.Vermilion,
   paused = motion.matches,
@@ -205,6 +207,11 @@ $('media').onclick = () => navigate(selected);
 $('preset').onchange = () => navigate($('preset').value);
 for (const k of ['drift', 'custom']) $(k).onclick = () => navigate(k);
 for (const k of ['name', 'density', 'effect']) $(k).oninput = render;
+$('name').addEventListener('input', pica.edit);
+$('panel').addEventListener('change', (event) => {
+  if (event.target.matches('select, input[type=radio], input[type=color]')) pica.edit();
+});
+$('inks').addEventListener('click', pica.edit);
 $('toggle').onclick = () => {
   paused = !paused;
   play();
@@ -245,19 +252,22 @@ function save(file, data, type) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   tell(`Saved ${file}`);
+  pica.print();
 }
 async function copy(text) {
   try {
     await navigator.clipboard.writeText(text);
-    $('manual').hidden = true;
-    tell('Copied.');
   } catch {
     $('manual').hidden = false;
     $('selection').value = text;
     $('selection').focus();
     $('selection').select();
     tell('Clipboard unavailable. Use your copy shortcut on the selected text.');
+    return;
   }
+  $('manual').hidden = true;
+  tell('Copied.');
+  pica.print();
 }
 $('downloadjson').onclick = () =>
   save(`${selected}.json`, JSON.stringify(clips[selected]), 'application/json');

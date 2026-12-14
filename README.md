@@ -37,6 +37,24 @@ For a hosted example, paste this into an HTML file and open it in your browser. 
 
 To use your own animation, open [GIF / Video](https://xanawer.github.io/asciility/#drift), choose **Import clip**, then click **JSON**. Save the download in your site's public folder and change `src` to its URL. Serve local clips over HTTP rather than `file:`.
 
+### Meet Pica
+
+<a href="https://xanawer.github.io/asciility/#word"><img align="right" width="180" src="https://raw.githubusercontent.com/Xanawer/asciility/main/docs/pica.gif" alt="Pica the Print Shop cat printing a little heart receipt"></a>
+
+Tap Pica above the paper in [Print Shop](https://xanawer.github.io/asciility/#word) to print a heart. Pica also reacts when you type, copy or download. The cat stays out of your exports. Choose **Hide Pica** in the footer for a quiet workspace.
+
+To play Pica on your own site, use [pica.json](https://xanawer.github.io/asciility/pica.json) with the HTML player. The clip loops in one ink. The playground uses two inks and plays each reaction once.
+
+```html
+<script src="https://xanawer.github.io/asciility/ascii-player.js" defer></script>
+<ascii-player
+  src="https://xanawer.github.io/asciility/pica.json"
+  label="Pica, a cat printing a heart"
+  style="max-width: 12rem"
+  autoplay loop
+></ascii-player>
+```
+
 ## Install
 
 This ESM alpha installs directly from GitHub Pages, not the npm registry:

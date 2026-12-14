@@ -332,3 +332,97 @@ test('a shared mobile URL opens the requested design without hiding the theme sw
     assert((await p.locator('#theme').boundingBox()).y >= 0);
   }
 });
+
+test('Pica fits above the proof and can be hidden across reloads without moving it', async (t) => {
+  const p = await start(t);
+  const cat = p.getByRole('button', { name: /Say hello to Pica/ });
+  for (const [width, height] of [
+    [320, 640],
+    [390, 844],
+    [851, 500],
+    [1280, 720],
+    [1440, 900],
+  ]) {
+    await p.setViewportSize({ width, height });
+    for (const tab of ['word', 'ring', 'media']) {
+      await p.click('#' + tab);
+      const pet = await cat.boundingBox();
+      const head = await p.locator('header').boundingBox();
+      const sheet = await p.locator('#canvas').boundingBox();
+      assert(pet.width >= 44 && pet.height >= 44);
+      assert(
+        pet.y >= head.y + head.height && pet.y + pet.height <= sheet.y + 0.1,
+        `${tab} at ${width}`,
+      );
+      assert(pet.x >= sheet.x && pet.x + pet.width <= sheet.x + sheet.width);
+    }
+  }
+  await p.click('#word');
+  const before = await p.locator('#canvas').boundingBox();
+  await p.click('#pica-toggle');
+  assert(await cat.isHidden());
+  assert.deepEqual(await p.locator('#canvas').boundingBox(), before);
+  await p.reload();
+  assert(await cat.isHidden());
+  await p.getByRole('button', { name: 'Show Pica' }).click();
+  assert(await cat.isVisible());
+});
+
+test('Pica stays still with reduced motion, prints on success, and ignores failed copies', async (t) => {
+  const p = await start(t);
+  await p.clock.install();
+  const cat = p.locator('#pica');
+  const ready = await cat.textContent();
+  await p.fill('#name', 'Press');
+  await p.clock.runFor(400);
+  assert.equal(await cat.textContent(), ready);
+  await p.evaluate(() =>
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async () => {
+          throw Error('denied');
+        },
+      },
+    }),
+  );
+  await p.click('#copy');
+  await p.locator('#selection').waitFor();
+  assert.equal(await cat.textContent(), ready);
+  await p.evaluate(() => {
+    navigator.clipboard.writeText = async () => {};
+  });
+  await p.click('#copy');
+  const printed = await cat.textContent();
+  assert.match(printed, /\|\|/);
+  await p.clock.runFor(500);
+  assert.equal(await cat.textContent(), printed);
+  await p.clock.runFor(1000);
+  assert.equal(await cat.textContent(), ready);
+  await cat.press('Enter');
+  assert.equal(await cat.textContent(), printed);
+  assert.equal(
+    (await getFile(p, '#action')).toString(),
+    toSvg({ text: 'Press', color: '#db3a24' }),
+  );
+});
+
+test('typing triggers a short reaction, then the heart receipt takes priority and stops', async (t) => {
+  const p = await start(t);
+  await p.clock.install();
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
+  const cat = p.locator('#pica');
+  const ready = await cat.textContent();
+  await p.fill('#name', 'Shop');
+  await p.clock.runFor(250);
+  assert.notEqual(await cat.textContent(), ready);
+  await cat.click();
+  await p.clock.runFor(950);
+  assert.match(await cat.textContent(), /\|\|/);
+  await p.fill('#name', 'Shop cat');
+  await p.clock.runFor(300);
+  assert.match(await cat.textContent(), /\|\|/);
+  await p.clock.runFor(1700);
+  assert.equal(await cat.textContent(), ready);
+  await p.clock.fastForward(30000);
+  assert.equal(await cat.textContent(), ready);
+});
