@@ -15,12 +15,16 @@ const {
   target: 'es2022',
   define: { __TARBALL__: JSON.stringify(tarball), __VERSION__: JSON.stringify(version) },
 });
-const license = await read('THIRD_PARTY.md');
-const readCss = await read('playground/style.css');
+// Bundle the editor typeface locally so the standalone page works offline.
+const font = await readFile('playground/archivo/latin.woff2');
+const readCss = (await read('playground/style.css')).replace(
+  '/*ARCHIVO*/',
+  font.toString('base64'),
+);
+const license = (await read('THIRD_PARTY.md')) + '\n' + (await read('playground/archivo/OFL.txt'));
 const pages = process.argv.includes('--pages');
 
 const html = (await read('playground/template.html'))
-  .replace('{{version}}', version)
   .replace('/*CSS*/', () => readCss)
   .replace(
     '/*JS*/',

@@ -118,14 +118,18 @@ test('offline wordmark and downloaded SVG agree; invalid text cannot export stal
   await p.fill('#name', 'James Lim');
   assert.equal(await p.locator('#info').textContent(), '88 columns × 8 rows');
   const svg = (await getFile(p, '#action')).toString();
-  assert.equal(svg, toSvg({ text: 'James Lim', color: '#8aefe0' }));
+  assert.equal(svg, toSvg({ text: 'James Lim', color: '#db3a24' }));
   await p.click('#agent');
   assert((await p.inputValue('#task')).includes(svg));
   await p.fill('#name', '');
   assert(await p.isDisabled('#action'));
   assert.equal(await p.inputValue('#task'), '');
   await p.fill('#name', 'A < B');
-  await p.selectOption('#font', 'small');
+  await p.getByRole('radio', { name: 'Small' }).check();
+  assert.deepEqual(
+    await p.locator('#picture text').allTextContents(),
+    renderText('A < B', 'small').split('\n').filter(Boolean),
+  );
   assert.equal(await p.locator('#picture svg').getAttribute('aria-label'), 'A < B');
   await p.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
   await p.click('#copy');
@@ -231,3 +235,100 @@ for (const react of [true, false])
     assert(agent.includes(code));
     await runCode(p, code, react, files);
   });
+
+test('theme follows the system until chosen, persists, and never recolors the download', async (t) => {
+  const p = await start(t);
+  const toggle = p.getByRole('button', { name: 'Dark mode' });
+  const scheme = () => p.evaluate(() => document.documentElement.dataset.theme);
+  const stock = () => p.locator('#canvas').evaluate((el) => getComputedStyle(el).backgroundColor);
+  const waitForTheme = (name) =>
+    p.waitForFunction((name) => document.documentElement.dataset.theme === name, name);
+  await p.emulateMedia({ colorScheme: 'dark' });
+  await waitForTheme('dark');
+  assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+  assert.equal(await stock(), 'rgb(0, 0, 0)');
+  await p.emulateMedia({ colorScheme: 'light' });
+  await waitForTheme('light');
+  assert.equal(await stock(), 'rgb(255, 255, 255)');
+  await p.fill('#name', 'Press');
+  const before = await getFile(p, '#action');
+  await toggle.press('Enter');
+  assert.equal(await scheme(), 'dark');
+  assert.deepEqual(await getFile(p, '#action'), before);
+  await p.reload();
+  assert.equal(await scheme(), 'dark');
+  assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+  await p.click('#ring');
+  const html = await getFile(p, '#action');
+  const stage = await p.locator('#picture pre').elementHandle();
+  await toggle.click();
+  assert.equal(await scheme(), 'light');
+  assert(await stage.evaluate((el) => el.isConnected));
+  assert.deepEqual(await getFile(p, '#action'), html);
+  await p.reload();
+  assert.equal(await scheme(), 'light');
+});
+
+test('ink choice controls proof contrast and agent guidance, independent of the app theme', async (t) => {
+  const p = await start(t);
+  await p.click('#agent');
+  for (const [ink, stock] of [
+    ['White', 'dark'],
+    ['Black', 'light'],
+  ]) {
+    await p.getByRole('button', { name: ink, exact: true }).click();
+    assert((await p.inputValue('#task')).includes(`Use a ${stock} background`));
+    assert.equal(
+      await p.locator('#canvas').getAttribute('data-stock'),
+      stock === 'dark' ? 'black' : 'white',
+    );
+  }
+  await p.locator('#picker').evaluate((el) => {
+    el.value = '#8aefe0';
+    el.dispatchEvent(new Event('input'));
+  });
+  assert.equal(await p.textContent('#hex'), '#8AEFE0');
+  assert.equal(
+    (await getFile(p, '#action')).toString(),
+    toSvg({ text: 'Asciility', color: '#8aefe0' }),
+  );
+  await p.keyboard.press('Escape');
+  assert(await p.isHidden('#prompt'));
+  assert.equal(await p.evaluate(() => document.activeElement.id), 'agent');
+});
+
+test('ruler measures the artwork, leaves registration marks clear, and fits on phones', async (t) => {
+  const p = await start(t);
+  for (const width of [320, 390, 560, 850, 851, 1360]) {
+    await p.setViewportSize({ width, height: 816 });
+    for (const text of ['A', 'Asciility', 'James Lim']) {
+      await p.fill('#name', text);
+      const result = await p.evaluate(() => {
+        const ruler = document.querySelector('#ruler').getBoundingClientRect();
+        const s = document.querySelector('#picture svg');
+        const { a, e } = s.getScreenCTM();
+        const left = document.querySelector('.registration i').getBoundingClientRect();
+        const right = document
+          .querySelector('.registration i:nth-child(2)')
+          .getBoundingClientRect();
+        return {
+          fits: document.documentElement.scrollWidth <= innerWidth,
+          accurate:
+            Math.abs(ruler.left - e) < 1 && Math.abs(ruler.width - s.viewBox.baseVal.width * a) < 1,
+          clear: ruler.left > left.right && ruler.right < right.left,
+        };
+      });
+      assert.deepEqual(result, { fits: true, accurate: true, clear: true }, `${width}: ${text}`);
+    }
+  }
+});
+
+test('a shared mobile URL opens the requested design without hiding the theme switch', async (t) => {
+  const p = await start(t);
+  for (const hash of ['word', 'drift', 'media', 'globe']) {
+    await p.goto(`${url}#${hash}`);
+    await p.waitForSelector(hash === 'word' ? '#picture svg' : '#picture pre');
+    assert.equal(await p.evaluate(() => window.scrollY), 0, hash);
+    assert((await p.locator('#theme').boundingBox()).y >= 0);
+  }
+});

@@ -8,63 +8,141 @@
       name="description"
       content="Turn a name into an SVG. Make an interactive animation or convert your own GIF or video to ASCII. Download offline HTML, copy code or give it to an agent."
     />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23db3a24' d='M0 30V14h4v-4h4V6h4V2h8v4h4v4h4v4h4v16h-8v-6H8v6zm8-12h16v-4h-4v-4h-8v4H8z'/%3E%3C/svg%3E"
+    />
+    <script>
+      // Resolve the stock before the first paint, even in the standalone file.
+      {
+        const root = document.documentElement;
+        let theme;
+        try {
+          theme = localStorage.getItem('asciility.theme');
+        } catch {}
+        if (theme === 'dark' || theme === 'light') {
+          root.dataset.theme = theme;
+          root.dataset.override = '';
+        } else
+          root.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark'
+            : 'light';
+      }
+    </script>
     <style>
       /*CSS*/
     </style>
   </head>
   <body>
-    <main>
-      <header>
-        <span class="brand"><b aria-hidden="true">✳</b> Asciility</span>
-        <nav>
-          <span class="meta">v{{version}}</span
-          ><a href="https://github.com/Xanawer/asciility#readme">Docs ↗</a
-          ><a href="https://github.com/Xanawer/asciility">GitHub ↗</a>
-        </nav>
-      </header>
-      <h1>Make it ASCII.</h1>
-      <p>Download a file, copy the code, or hand it to your coding agent.</p>
-      <noscript
-        >Enable JavaScript to create artwork here. Downloaded SVG files work without it.</noscript
-      >
+    <header>
+      <h1>
+        <svg class="symbol" aria-hidden="true" viewBox="0 0 32 28">
+          <path d="M0 28V12h4V8h4V4h4V0h8v4h4v4h4v4h4v16h-8v-6H8v6zm8-12h16v-4h-4V8h-8v4H8z" /></svg
+        >Asciility
+      </h1>
       <div class="types" role="group" aria-label="Design">
-        <button id="word" aria-pressed="true">Wordmark</button
-        ><button id="ring" aria-pressed="false">Presets</button
-        ><button id="media" aria-pressed="false">GIF / Video</button>
+        <button id="word" aria-pressed="true">Wordmark</button>
+        <button id="ring" aria-pressed="false">Presets</button>
+        <button id="media" aria-pressed="false">GIF / Video</button>
       </div>
-      <div class="sourcebar" id="presetbar" hidden>
-        <select id="preset" aria-label="Animation preset"></select
-        ><span class="hint" id="readout"></span>
-      </div>
-      <div class="sourcebar" id="clipbar" hidden>
-        <button id="import">Import clip</button
-        ><input type="file" id="file" hidden accept="image/gif,video/*" /><button id="drift">
-          Drift</button
-        ><button id="custom" hidden>My clip</button><button id="downloadjson">↓ JSON</button>
-      </div>
-      <p id="uploadnote" hidden>
-        GIF, MP4 or WebM · Up to 12 seconds, 240 frames and 100 MiB. Conversion stays in this
-        browser.
-      </p>
-      <p id="progress" role="status" hidden></p>
-      <div id="canvas" class="canvas">
-        <div class="ribbon"><span id="info"></span><button id="toggle" hidden>Pause</button></div>
-        <div id="picture"></div>
-      </div>
-      <div id="panel" class="panel">
-        <label id="textfield"
-          >Your text<input
+      <nav aria-label="Resources and appearance">
+        <a href="https://github.com/Xanawer/asciility#readme">Docs</a>
+        <a href="https://github.com/Xanawer/asciility">GitHub</a>
+        <button id="theme" aria-label="Dark mode" title="Toggle dark mode" aria-pressed="false">
+          <svg class="moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z" />
+          </svg>
+          <svg class="sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4.5" />
+            <path
+              d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5M18.5 18.5 20 20M4 20l1.5-1.5M18.5 5.5 20 4"
+            />
+          </svg>
+        </button>
+      </nav>
+    </header>
+    <noscript
+      >Enable JavaScript to create artwork here. Downloaded SVG files work without it.</noscript
+    >
+    <main>
+      <section class="bench" aria-label="Print preview">
+        <figure>
+          <div id="canvas">
+            <div class="registration" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <div id="picture"></div>
+            <div id="ruler" aria-hidden="true"></div>
+            <div class="control-strip" aria-hidden="true">
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+            </div>
+          </div>
+          <figcaption>
+            <div><span id="info"></span><span id="readout" hidden></span></div>
+            <span id="advice">Transparent SVG</span>
+            <button id="toggle" hidden>
+              <svg viewBox="0 0 18 18" aria-hidden="true"><path id="playIcon" /></svg
+              ><span id="playLabel">Pause</span>
+            </button>
+          </figcaption>
+        </figure>
+      </section>
+      <section id="panel" aria-label="Artwork settings">
+        <div id="textfield">
+          <label for="name">Text</label>
+          <input
             id="name"
             maxlength="36"
             value="Asciility"
             autocomplete="off"
             spellcheck="false"
-        /></label>
-        <label id="fontfield"
-          >Font<select id="font">
-            <option value="big-money">Big Money-nw</option>
-            <option value="standard">Standard</option>
-            <option value="small">Small</option>
+            placeholder="Name or short phrase"
+          />
+        </div>
+        <fieldset id="fontfield">
+          <legend>Typeface</legend>
+          <label
+            ><input type="radio" name="font" value="big-money" checked />Big Money-nw<span
+              class="sample"
+              aria-hidden="true"
+            ></span
+          ></label>
+          <label
+            ><input type="radio" name="font" value="standard" />Standard<span
+              class="sample"
+              aria-hidden="true"
+            ></span
+          ></label>
+          <label
+            ><input type="radio" name="font" value="small" />Small<span
+              class="sample"
+              aria-hidden="true"
+            ></span
+          ></label>
+        </fieldset>
+        <label id="presetbar" hidden>Preset<select id="preset"></select></label>
+        <div id="clipbar" hidden>
+          <fieldset>
+            <legend>Source</legend>
+            <div class="choices">
+              <button id="drift">Drift</button><button id="custom" hidden>My clip</button>
+              <button id="import">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5" /></svg
+                >Import clip
+              </button>
+            </div>
+          </fieldset>
+          <input type="file" id="file" hidden accept="image/gif,video/*" />
+          <p id="uploadnote">
+            GIF, MP4 or WebM. Up to 12 seconds, 240 frames and 100 MiB. Conversion stays in this
+            browser.
+          </p>
+          <p id="progress" role="status" hidden></p>
+        </div>
+        <label id="densityfield" hidden
+          >Detail<select id="density">
+            <option value="54">Coarse (54 columns)</option>
+            <option value="78" selected>Medium (78 columns)</option>
+            <option value="108">Fine (108 columns)</option>
           </select></label
         >
         <label id="effectfield" hidden
@@ -73,65 +151,86 @@
             <option value="off">None</option>
           </select></label
         >
-        <label id="densityfield" hidden
-          >Detail<select id="density">
-            <option value="54">Coarse</option>
-            <option value="78" selected>Medium</option>
-            <option value="108">Fine</option>
-          </select></label
-        >
-        <div class="swatchgroup">
-          <span>Ink</span>
-          <div role="group" aria-label="Ink color" class="swatches" id="inks"></div>
-        </div>
-      </div>
-      <div class="actions">
-        <button id="action">Download SVG</button><button id="copy">Copy HTML</button
-        ><button id="code" aria-controls="prompt" aria-expanded="false">View code</button
-        ><button id="agent" aria-controls="prompt" aria-expanded="false">Give to agent ↗</button>
-      </div>
-      <p id="advice"></p>
-      <div id="status" role="status" aria-live="polite"></div>
-      <section id="prompt" class="agents" hidden>
-        <div class="labelrow">
-          <strong id="heading">Agent instructions</strong>
-          <div class="choices" id="targets" role="group" aria-label="Framework">
-            <button id="react">React</button><button id="vanilla">JavaScript</button>
+        <fieldset class="colors">
+          <legend>Ink</legend>
+          <label class="custom-ink" title="Choose a custom ink"
+            ><code id="hex"></code
+            ><svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 20v-5L16 3l5 5L9 20zM13 6l5 5" /></svg
+            ><input type="color" id="picker" aria-label="Custom ink color"
+          /></label>
+          <div class="swatches" id="inks"></div>
+        </fieldset>
+        <div class="outputs">
+          <button id="action">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></svg
+            ><span id="actionLabel">Download SVG</span>
+          </button>
+          <button id="copy">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 8h12v13H8zM15 5V3H3v12h2" /></svg
+            >Copy HTML
+          </button>
+          <button id="downloadjson" hidden>Download JSON</button>
+          <div class="more">
+            <button id="code" aria-controls="prompt" aria-expanded="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m7 7-5 5 5 5m10 0 5-5-5-5M14 4l-4 16" /></svg
+              >View code
+            </button>
+            <button id="agent" aria-controls="prompt" aria-expanded="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 7 7-7 7m9 0h9" /></svg>Give
+              to agent
+            </button>
           </div>
-          <div class="prompt-copy"><button id="copyagent">Copy for agent</button></div>
         </div>
-        <div class="devbuttons" id="setup">
-          <code id="install"></code><button id="copyinstall">Copy install</button>
-        </div>
-        <p id="instructions"></p>
-        <textarea
-          id="task"
-          readonly
-          aria-label="Code or instructions"
-          spellcheck="false"
-          wrap="off"
-        ></textarea>
-        <div id="files" class="labelrow">
-          <span class="hint">Includes the example, source and setup steps.</span
-          ><button id="zip">Download ZIP</button>
-        </div>
+        <div id="status" role="status" aria-live="polite"></div>
       </section>
-      <div id="manual" hidden>
-        <label
-          >Copy the selected text manually<textarea
-            aria-label="Manual copy"
-            readonly
-            id="selection"
-          ></textarea>
-        </label>
-      </div>
-      <footer>
-        <span>Runs locally · No uploads</span
-        ><a href="https://github.com/Xanawer/asciility/blob/main/THIRD_PARTY.md"
-          >Fonts &amp; credits ↗</a
-        >
-      </footer>
     </main>
+    <section id="prompt" aria-labelledby="heading" hidden>
+      <div class="section-head">
+        <h2 id="heading">Agent instructions</h2>
+        <button id="close" aria-label="Close panel">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19" /></svg>
+        </button>
+      </div>
+      <div class="toolbar">
+        <div class="choices" id="targets" role="group" aria-label="Framework">
+          <button id="react">React</button><button id="vanilla">JavaScript</button>
+        </div>
+        <button id="copyagent">Copy for agent</button>
+      </div>
+      <div id="setup"><code id="install"></code><button id="copyinstall">Copy install</button></div>
+      <p id="instructions"></p>
+      <textarea
+        id="task"
+        readonly
+        aria-label="Code or instructions"
+        spellcheck="false"
+        wrap="off"
+      ></textarea>
+      <div id="files">
+        <span>Includes the example, source and setup steps.</span
+        ><button id="zip">Download ZIP</button>
+      </div>
+      <p id="panelstatus" role="status"></p>
+    </section>
+    <section id="manual" hidden>
+      <label
+        >Copy the selected text manually<textarea
+          aria-label="Manual copy"
+          readonly
+          id="selection"
+        ></textarea>
+      </label>
+    </section>
+    <footer>
+      <span>Files stay in your browser</span
+      ><a href="https://github.com/Xanawer/asciility/blob/main/THIRD_PARTY.md"
+        >Fonts &amp; credits</a
+      >
+    </footer>
     <script>
       /*JS*/
     </script>

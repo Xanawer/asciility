@@ -1,5 +1,10 @@
 # Third-party notices
 
+The playground UI embeds [Archivo](https://github.com/Omnibus-Type/Archivo),
+Latin variable WOFF2 from Google Fonts. Copyright 2020 The Archivo Project Authors.
+See the [SIL Open Font License 1.1](playground/archivo/OFL.txt). The font is not
+included in artwork exports or the library runtime.
+
 The lettering module uses printable ASCII glyphs generated from these FIGlet fonts using figlet.js 1.13.0:
 
 - Big Money-nw: Nathan Bloomfield, 2007. Space widened by patorjk, June 17, 2007.
