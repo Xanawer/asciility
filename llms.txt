@@ -1,26 +1,29 @@
-# Asciility 0.1.0-alpha.2
+# Asciility 0.1.0-alpha.3
 
 Create responsive ASCII lettering, preset animations, and converted clips. Choose the smallest integration that meets the request. Preserve the app's framework, package manager, layout and lockfile.
 
 - Playground and asset generator: https://xanawer.github.io/asciility/
-- Versioned archive: https://xanawer.github.io/asciility/asciility-0.1.0-alpha.2.tgz
+- Versioned archive: https://xanawer.github.io/asciility/asciility-0.1.0-alpha.3.tgz
 - Fonts and preset IDs: https://xanawer.github.io/asciility/catalog.json
+- Preview typefaces: https://xanawer.github.io/asciility/#fonts
+- `asciility fonts` lists IDs, names and styles. Use the ID after `--font` in the CLI.
+- In React and JS, only `big-money`, `standard`, and `small` are string presets. For another face, use `import slant from 'asciility/fonts/slant'` and pass `font={slant}` in JSX or `font: slant` to `toSvg`. Substitute the requested ID for the last path segment. Import `typefaces` from `asciility/fonts` only for a full picker.
 - API and formats: https://github.com/Xanawer/asciility#readme
 
 ## Static artwork or an offline file
 
 A downloaded SVG or HTML already contains the artwork. Use it as-is. For a new asset from the command line, use Node 22.15+ and npm exec with the archive. These examples create new files in the current directory without adding dependencies to the destination app.
 
-    npm exec --package=https://xanawer.github.io/asciility/asciility-0.1.0-alpha.2.tgz -- asciility text 'Ada' --font big-money -o ada.svg
-    npm exec --package=https://xanawer.github.io/asciility/asciility-0.1.0-alpha.2.tgz -- asciility preset torus --interactive -o ring.html
+    npm exec --package=https://xanawer.github.io/asciility/asciility-0.1.0-alpha.3.tgz -- asciility text 'Ada' --font big-money -o ada.svg
+    npm exec --package=https://xanawer.github.io/asciility/asciility-0.1.0-alpha.3.tgz -- asciility preset torus --interactive -o ring.html
 
 An SVG works as an image or inline. Keep its dimensions, max-width:100%, height:auto and an accurate alt (empty if already named beside it). Check contrast. Standalone animation HTML uses inline JavaScript. On a site that restricts inline scripts, use modules instead of weakening its policy.
 
 ## Runtime integration
 
-Check the installed version and exports first. The alpha.0 build lacks AsciiText and AsciiScene. Install only for runtime imports, using the project package manager with this URL:
+Check the installed version and exports first. The alpha.0 build lacks AsciiText and AsciiScene. Individual font imports need alpha.3 or later. Install only for runtime imports, using the project package manager with this URL:
 
-    npm install https://xanawer.github.io/asciility/asciility-0.1.0-alpha.2.tgz
+    npm install https://xanawer.github.io/asciility/asciility-0.1.0-alpha.3.tgz
 
 - React 18+ or Next.js: import { AsciiText } from 'asciility/text'; render <AsciiText text="Ada" font="big-money" />. For existing artwork use art instead of text. Text accepts one line of printable ASCII; art accepts a multiline string or an array of rows. Set label="" for decorative text.
 - React animation: import { AsciiScene } from 'asciility/react'; render <AsciiScene preset="waves" interactive />. For a ZIP with a clip, keep its JSON next to the supplied component. Pass the imported object to clip instead of preset. A URL belongs on the lower-level Ascii component's src prop.

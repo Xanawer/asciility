@@ -1,6 +1,6 @@
 {
-  "version": "0.1.0-alpha.2",
-  "tarball": "https://xanawer.github.io/asciility/asciility-0.1.0-alpha.2.tgz",
+  "version": "0.1.0-alpha.3",
+  "tarball": "https://xanawer.github.io/asciility/asciility-0.1.0-alpha.3.tgz",
   "presets": {
     "torus": "Rotating ring",
     "waves": "Silk waves",
@@ -16,6 +16,389 @@
   "fonts": [
     "big-money",
     "standard",
-    "small"
+    "small",
+    "big",
+    "doom",
+    "varsity",
+    "graceful",
+    "epic",
+    "mini",
+    "small-shadow",
+    "small-slant",
+    "bigfig",
+    "broadway-kb",
+    "double-shorts",
+    "wavy",
+    "thorned",
+    "modular",
+    "avatar",
+    "block",
+    "braced",
+    "soft",
+    "knob",
+    "line-blocks",
+    "star-strips",
+    "slant",
+    "speed",
+    "lean",
+    "slant-relief",
+    "dancing-font",
+    "chiseled",
+    "filter",
+    "wet-letter",
+    "3d-diagonal",
+    "shadow",
+    "impossible",
+    "twisted",
+    "swamp-land",
+    "merlin1",
+    "merlin2",
+    "blocks",
+    "script",
+    "small-script",
+    "ascii-new-roman",
+    "cola",
+    "sweet",
+    "crazy",
+    "flower-power",
+    "small-caps",
+    "cards",
+    "digital",
+    "bubble",
+    "train",
+    "pyramid",
+    "heart-left",
+    "puzzle",
+    "bear",
+    "ghost",
+    "fire-font-k",
+    "fun-faces",
+    "ghoulish",
+    "lil-devil",
+    "muzzle",
+    "flipped",
+    "font-font"
+  ],
+  "specimens": [
+    {
+      "id": "big-money",
+      "name": "Big Money-nw",
+      "style": "Classic"
+    },
+    {
+      "id": "standard",
+      "name": "Standard",
+      "style": "Classic"
+    },
+    {
+      "id": "small",
+      "name": "Small",
+      "style": "Classic"
+    },
+    {
+      "id": "big",
+      "name": "Big",
+      "style": "Classic"
+    },
+    {
+      "id": "doom",
+      "name": "Doom",
+      "style": "Classic"
+    },
+    {
+      "id": "varsity",
+      "name": "Varsity",
+      "style": "Classic"
+    },
+    {
+      "id": "graceful",
+      "name": "Graceful",
+      "style": "Classic"
+    },
+    {
+      "id": "epic",
+      "name": "Epic",
+      "style": "Classic"
+    },
+    {
+      "id": "mini",
+      "name": "Mini",
+      "style": "Compact"
+    },
+    {
+      "id": "small-shadow",
+      "name": "Small Shadow",
+      "style": "Compact"
+    },
+    {
+      "id": "small-slant",
+      "name": "Small Slant",
+      "style": "Compact"
+    },
+    {
+      "id": "bigfig",
+      "name": "Bigfig",
+      "style": "Compact"
+    },
+    {
+      "id": "broadway-kb",
+      "name": "Broadway KB",
+      "style": "Compact"
+    },
+    {
+      "id": "double-shorts",
+      "name": "Double Shorts",
+      "style": "Compact"
+    },
+    {
+      "id": "wavy",
+      "name": "Wavy",
+      "style": "Compact"
+    },
+    {
+      "id": "thorned",
+      "name": "Thorned",
+      "style": "Compact"
+    },
+    {
+      "id": "modular",
+      "name": "Modular",
+      "style": "Block"
+    },
+    {
+      "id": "avatar",
+      "name": "Avatar",
+      "style": "Block"
+    },
+    {
+      "id": "block",
+      "name": "Block",
+      "style": "Block"
+    },
+    {
+      "id": "braced",
+      "name": "Braced",
+      "style": "Block"
+    },
+    {
+      "id": "soft",
+      "name": "Soft",
+      "style": "Block"
+    },
+    {
+      "id": "knob",
+      "name": "Knob",
+      "style": "Block"
+    },
+    {
+      "id": "line-blocks",
+      "name": "Line Blocks",
+      "style": "Block"
+    },
+    {
+      "id": "star-strips",
+      "name": "Star Strips",
+      "style": "Block"
+    },
+    {
+      "id": "slant",
+      "name": "Slant",
+      "style": "Slanted"
+    },
+    {
+      "id": "speed",
+      "name": "Speed",
+      "style": "Slanted"
+    },
+    {
+      "id": "lean",
+      "name": "Lean",
+      "style": "Slanted"
+    },
+    {
+      "id": "slant-relief",
+      "name": "Slant Relief",
+      "style": "Slanted"
+    },
+    {
+      "id": "dancing-font",
+      "name": "Dancing Font",
+      "style": "Slanted"
+    },
+    {
+      "id": "chiseled",
+      "name": "Chiseled",
+      "style": "Slanted"
+    },
+    {
+      "id": "filter",
+      "name": "Filter",
+      "style": "Slanted"
+    },
+    {
+      "id": "wet-letter",
+      "name": "Wet Letter",
+      "style": "Slanted"
+    },
+    {
+      "id": "3d-diagonal",
+      "name": "3D Diagonal",
+      "style": "Depth"
+    },
+    {
+      "id": "shadow",
+      "name": "Shadow",
+      "style": "Depth"
+    },
+    {
+      "id": "impossible",
+      "name": "Impossible",
+      "style": "Depth"
+    },
+    {
+      "id": "twisted",
+      "name": "Twisted",
+      "style": "Depth"
+    },
+    {
+      "id": "swamp-land",
+      "name": "Swamp Land",
+      "style": "Depth"
+    },
+    {
+      "id": "merlin1",
+      "name": "Merlin1",
+      "style": "Depth"
+    },
+    {
+      "id": "merlin2",
+      "name": "Merlin2",
+      "style": "Depth"
+    },
+    {
+      "id": "blocks",
+      "name": "Blocks",
+      "style": "Depth"
+    },
+    {
+      "id": "script",
+      "name": "Script",
+      "style": "Script"
+    },
+    {
+      "id": "small-script",
+      "name": "Small Script",
+      "style": "Script"
+    },
+    {
+      "id": "ascii-new-roman",
+      "name": "ASCII New Roman",
+      "style": "Script"
+    },
+    {
+      "id": "cola",
+      "name": "Cola",
+      "style": "Script"
+    },
+    {
+      "id": "sweet",
+      "name": "Sweet",
+      "style": "Script"
+    },
+    {
+      "id": "crazy",
+      "name": "Crazy",
+      "style": "Script"
+    },
+    {
+      "id": "flower-power",
+      "name": "Flower Power",
+      "style": "Script"
+    },
+    {
+      "id": "small-caps",
+      "name": "Small Caps",
+      "style": "Script"
+    },
+    {
+      "id": "cards",
+      "name": "Cards",
+      "style": "Framed"
+    },
+    {
+      "id": "digital",
+      "name": "Digital",
+      "style": "Framed"
+    },
+    {
+      "id": "bubble",
+      "name": "Bubble",
+      "style": "Framed"
+    },
+    {
+      "id": "train",
+      "name": "Train",
+      "style": "Framed"
+    },
+    {
+      "id": "pyramid",
+      "name": "Pyramid",
+      "style": "Framed"
+    },
+    {
+      "id": "heart-left",
+      "name": "Heart Left",
+      "style": "Framed"
+    },
+    {
+      "id": "puzzle",
+      "name": "Puzzle",
+      "style": "Framed"
+    },
+    {
+      "id": "bear",
+      "name": "Bear",
+      "style": "Framed"
+    },
+    {
+      "id": "ghost",
+      "name": "Ghost",
+      "style": "Playful"
+    },
+    {
+      "id": "fire-font-k",
+      "name": "Fire Font-k",
+      "style": "Playful"
+    },
+    {
+      "id": "fun-faces",
+      "name": "Fun Faces",
+      "style": "Playful"
+    },
+    {
+      "id": "ghoulish",
+      "name": "Ghoulish",
+      "style": "Playful"
+    },
+    {
+      "id": "lil-devil",
+      "name": "Lil Devil",
+      "style": "Playful"
+    },
+    {
+      "id": "muzzle",
+      "name": "Muzzle",
+      "style": "Playful"
+    },
+    {
+      "id": "flipped",
+      "name": "Flipped",
+      "style": "Playful"
+    },
+    {
+      "id": "font-font",
+      "name": "Font Font",
+      "style": "Playful"
+    }
   ]
 }
