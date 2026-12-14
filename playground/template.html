@@ -3,7 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Asciility · Playground</title>
+    <title>Asciility — ASCII text and animation playground</title>
+    <meta
+      name="description"
+      content="Turn a name into an SVG. Make an interactive animation or convert your own GIF or video to ASCII. Download offline HTML, copy code or give it to an agent."
+    />
     <style>
       /*CSS*/
     </style>
@@ -11,74 +15,120 @@
   <body>
     <main>
       <header>
-        <div class="brand">
-          <svg viewBox="0 0 28 28" fill="currentColor" aria-hidden="true">
-            <path
-              d="M12 0h4v8h-4zM12 20h4v8h-4zM0 12h8v4H0zM20 12h8v4h-8zM10 10h8v8h-8zM4 4h5v5H4zM19 4h5v5h-5zM4 19h5v5H4zM19 19h5v5h-5z"
-            /></svg
-          ><strong>Asciility</strong><span>Playground</span>
-        </div>
-        <input type="file" id="file" accept="image/gif,video/*" hidden /><button id="import">
-          <svg viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 13v7h16v-7" /></svg>Import clip
-        </button>
+        <span class="brand"><b aria-hidden="true">✳</b> Asciility</span>
+        <nav>
+          <span class="meta">v{{version}}</span
+          ><a href="https://github.com/Xanawer/asciility#readme">Docs ↗</a
+          ><a href="https://github.com/Xanawer/asciility">GitHub ↗</a>
+        </nav>
       </header>
-      <div id="status" role="status" hidden></div>
-      <div class="workspace">
-        <article>
-          <div class="bar">
-            <div class="choices" role="group" aria-label="Source">
-              <button id="drift" aria-pressed="true">Drift</button
-              ><button id="torus" aria-pressed="false">Torus</button
-              ><button id="custom" hidden aria-pressed="false">Imported</button>
-            </div>
-            <button id="save" class="bare" title="Download the clip" aria-label="Download JSON">
-              <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 13v7h16v-7" /></svg
-              ><span>JSON</span>
-            </button>
+      <h1>Make it ASCII.</h1>
+      <p>Download a file, copy the code, or hand it to your coding agent.</p>
+      <noscript
+        >Enable JavaScript to create artwork here. Downloaded SVG files work without it.</noscript
+      >
+      <div class="types" role="group" aria-label="Design">
+        <button id="word" aria-pressed="true">Wordmark</button
+        ><button id="ring" aria-pressed="false">Presets</button
+        ><button id="media" aria-pressed="false">GIF / Video</button>
+      </div>
+      <div class="sourcebar" id="presetbar" hidden>
+        <select id="preset" aria-label="Animation preset"></select
+        ><span class="hint" id="readout"></span>
+      </div>
+      <div class="sourcebar" id="clipbar" hidden>
+        <button id="import">Import clip</button
+        ><input type="file" id="file" hidden accept="image/gif,video/*" /><button id="drift">
+          Drift</button
+        ><button id="custom" hidden>My clip</button><button id="downloadjson">↓ JSON</button>
+      </div>
+      <p id="uploadnote" hidden>
+        GIF, MP4 or WebM · Up to 12 seconds, 240 frames and 100 MiB. Conversion stays in this
+        browser.
+      </p>
+      <p id="progress" role="status" hidden></p>
+      <div id="canvas" class="canvas">
+        <div class="ribbon"><span id="info"></span><button id="toggle" hidden>Pause</button></div>
+        <div id="picture"></div>
+      </div>
+      <div id="panel" class="panel">
+        <label id="textfield"
+          >Your text<input
+            id="name"
+            maxlength="36"
+            value="Asciility"
+            autocomplete="off"
+            spellcheck="false"
+        /></label>
+        <label id="fontfield"
+          >Font<select id="font">
+            <option value="big-money">Big Money-nw</option>
+            <option value="standard">Standard</option>
+            <option value="small">Small</option>
+          </select></label
+        >
+        <label id="effectfield" hidden
+          >Pointer effect<select id="effect">
+            <option value="on">Scatter characters</option>
+            <option value="off">None</option>
+          </select></label
+        >
+        <label id="densityfield" hidden
+          >Detail<select id="density">
+            <option value="54">Coarse</option>
+            <option value="78" selected>Medium</option>
+            <option value="108">Fine</option>
+          </select></label
+        >
+        <div class="swatchgroup">
+          <span>Ink</span>
+          <div role="group" aria-label="Ink color" class="swatches" id="inks"></div>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="action">Download SVG</button><button id="copy">Copy HTML</button
+        ><button id="code" aria-controls="prompt" aria-expanded="false">View code</button
+        ><button id="agent" aria-controls="prompt" aria-expanded="false">Give to agent ↗</button>
+      </div>
+      <p id="advice"></p>
+      <div id="status" role="status" aria-live="polite"></div>
+      <section id="prompt" class="agents" hidden>
+        <div class="labelrow">
+          <strong id="heading">Agent instructions</strong>
+          <div class="choices" id="targets" role="group" aria-label="Framework">
+            <button id="react">React</button><button id="vanilla">JavaScript</button>
           </div>
-          <div class="preview"><div id="hero"></div></div>
-          <div class="bar bottom">
-            <button id="play" aria-label="Pause">
-              <svg viewBox="0 0 20 20"><path d="M4 3h4v14H4zM12 3h4v14h-4z" /></svg></button
-            ><span id="meta"></span
-            ><label><input id="effect" type="checkbox" checked />Repel</label>
-          </div>
-        </article>
-        <aside>
-          <section>
-            <h2>Install</h2>
-            <div class="command">
-              <code id="install">npm i {{tarball}}</code
-              ><button
-                class="bare copy"
-                data-copy="install"
-                aria-label="Copy install command"
-              ></button>
-            </div>
-          </section>
-          <section class="snippet">
-            <div class="bar">
-              <div class="choices" role="group" aria-label="Framework">
-                <button id="react" aria-pressed="true">React</button
-                ><button id="vanilla" aria-pressed="false">JavaScript</button>
-              </div>
-              <button class="bare copy" data-copy="code" aria-label="Copy code"></button>
-            </div>
-            <pre id="code"></pre>
-          </section>
-          <p id="hint"></p>
-        </aside>
+          <div class="prompt-copy"><button id="copyagent">Copy for agent</button></div>
+        </div>
+        <div class="devbuttons" id="setup">
+          <code id="install"></code><button id="copyinstall">Copy install</button>
+        </div>
+        <p id="instructions"></p>
+        <textarea
+          id="task"
+          readonly
+          aria-label="Code or instructions"
+          spellcheck="false"
+          wrap="off"
+        ></textarea>
+        <div id="files" class="labelrow">
+          <span class="hint">Includes the example, source and setup steps.</span
+          ><button id="zip">Download ZIP</button>
+        </div>
+      </section>
+      <div id="manual" hidden>
+        <label
+          >Copy the selected text manually<textarea
+            aria-label="Manual copy"
+            readonly
+            id="selection"
+          ></textarea>
+        </label>
       </div>
       <footer>
-        <span id="instruction">Move your pointer across the artwork.</span
-        ><span
-          ><a
-            href="https://github.com/Xanawer/asciility#readme"
-            target="_blank"
-            rel="noopener noreferrer"
-            >GitHub ↗</a
-          >
-          &nbsp;/&nbsp; v{{version}}</span
+        <span>Runs locally · No uploads</span
+        ><a href="https://github.com/Xanawer/asciility/blob/main/THIRD_PARTY.md"
+          >Fonts &amp; credits ↗</a
         >
       </footer>
     </main>

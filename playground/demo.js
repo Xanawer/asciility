@@ -1,159 +1,274 @@
 import { createAscii } from 'asciility';
-import { torus } from 'asciility/presets';
+import { presets } from 'asciility/presets';
+import { sceneSource, sceneLabel } from 'asciility/embed';
 import { repel } from 'asciility/effects';
 import { convertMedia } from 'asciility/convert';
+import { wordmark, documentHtml, htmlFragment } from '../dist/exports.js';
+import { zipSync, strToU8 } from 'fflate';
+import { handoff, install } from './handoff.js';
 import drift from './drift.json';
 
 const $ = (id) => document.getElementById(id);
+const colors = { Mint: '#8aefe0', White: '#fbfaff', Lilac: '#d5c7ff', Ink: '#211d34' };
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
-const sources = { drift, torus: torus() };
-let id = location.hash === '#torus' ? 'torus' : 'drift',
-  react = true,
+const clips = { drift };
+let ink = colors.Mint,
+  paused = motion.matches,
+  mode = 'word',
+  selected = 'drift',
   player,
-  playing = !motion.matches;
-const copyIcon =
-  '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg>';
-const tell = (text) => {
-  $('status').textContent = text;
-  $('status').hidden = !text;
-};
-function snippet() {
-  const procedural = id === 'torus',
-    interactive = $('effect').checked;
-  const imports = [
-    react
-      ? `'use client';\n\nimport { Ascii } from 'asciility/react';`
-      : `import { createAscii } from 'asciility';`,
-  ];
-  const constants = [];
-  if (procedural) {
-    imports.push(`import { torus } from 'asciility/presets';`);
-    constants.push('const source = torus();');
-  }
-  if (interactive) {
-    imports.push(`import { repel } from 'asciility/effects';`);
-    constants.push('const effect = repel();');
-  }
-  const src = procedural ? 'source' : `'/${id}.json'`;
-  const body = react
-    ? `export default function Hero() {\n  return (\n    <Ascii\n      src={${src}}${interactive ? '\n      effect={effect}' : ''}\n      color="#ddcfff"\n    />\n  );\n}`
-    : `const player = createAscii('#hero', {\n  src: ${src},${interactive ? '\n  effect,' : ''}\n  color: '#ddcfff',\n});\n\n// On unmount: player.destroy();`;
-  const code = [imports.join('\n'), constants.join('\n'), body].filter(Boolean).join('\n\n');
-  const view = $('code');
-  view.replaceChildren();
-  for (const part of code.split(
-    /('[^']*'|"[^"]*"|\b(?:export|default|import|from|const|return|function)\b)/g,
-  )) {
-    const span = document.createElement('span');
-    span.textContent = part;
-    span.className = /^['"]/.test(part) ? 'string' : /^[a-z]+$/.test(part) ? 'word' : '';
-    view.append(span);
-  }
-  $('hint').textContent =
-    (procedural
-      ? 'The torus runs without a media file.'
-      : `Download JSON and put ${id}.json in your public folder.`) +
-    (react ? '' : ' Add a <div id="hero"></div> to your page.');
-  $('react').setAttribute('aria-pressed', react);
-  $('vanilla').setAttribute('aria-pressed', !react);
-}
-function control() {
-  $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play');
-  $('play')
-    .querySelector('path')
-    .setAttribute('d', playing ? 'M4 3h4v14H4zM12 3h4v14h-4z' : 'M5 2v16l12-8z');
-}
-function preview() {
-  const src = sources[id];
-  player?.destroy();
-  player = createAscii('#hero', {
-    src,
-    autoplay: playing,
-    effect: $('effect').checked ? repel() : undefined,
-    label:
-      id === 'torus' ? 'Rotating torus' : id === 'drift' ? 'Drifting jellyfish' : 'Imported clip',
-  });
-  if (playing && motion.matches) player.play();
-  for (const name of ['drift', 'torus', 'custom'])
-    $(name).setAttribute('aria-pressed', id === name);
-  $('save').hidden = id === 'torus';
-  $('meta').textContent =
-    `${src.width} × ${src.height} · ${src.frames ? src.frames.length + ' frames' : 'Generated'}`;
-  $('instruction').textContent = $('effect').checked
-    ? 'Move your pointer across the artwork.'
-    : 'GIFs and videos are processed locally.';
-  control();
-  snippet();
-}
-for (const name of ['drift', 'torus', 'custom'])
-  $(name).onclick = () => {
-    id = name;
-    preview();
-  };
-$('effect').onchange = preview;
-$('react').onclick = () => {
+  design,
+  open = '',
   react = true;
-  snippet();
+$('install').textContent = install;
+for (const [name, value] of Object.entries(colors)) {
+  const b = document.createElement('button');
+  b.setAttribute('aria-label', name);
+  b.title = name;
+  b.style.setProperty('--color', value);
+  b.onclick = () => {
+    ink = value;
+    render();
+  };
+  $('inks').append(b);
+}
+for (const [id, name] of Object.entries(presets)) $('preset').add(new Option(name, id));
+function tell(text, error = false) {
+  $('status').textContent = text;
+  $('status').classList.toggle('bad', error);
+}
+function play() {
+  if (!player) return;
+  if (paused) player.pause();
+  else player.play();
+  $('toggle').textContent = paused ? 'Play' : 'Pause';
+}
+function panel() {
+  const agent = open === 'agent';
+  for (const k of ['agent', 'code'])
+    $(k).setAttribute('aria-expanded', String(!!design && open === k));
+  $('prompt').hidden = !open || !design;
+  if ($('prompt').hidden) {
+    $('task').value = '';
+    return;
+  }
+  const example = handoff(design, react, agent);
+  const clip = !!design.options.clip;
+  $('targets').hidden = agent && !!design.svg;
+  $('heading').textContent = agent ? 'Agent instructions' : 'Embed code';
+  $('react').setAttribute('aria-pressed', String(react));
+  $('vanilla').setAttribute('aria-pressed', String(!react));
+  $('setup').hidden = agent;
+  $('copyagent').textContent = agent ? 'Copy for agent' : 'Copy code';
+  $('instructions').textContent = !agent
+    ? example.instructions
+    : design.svg
+      ? 'Tell your agent where to place the wordmark. The SVG is included.'
+      : clip
+        ? 'Attach the ZIP below with these instructions. Your agent needs the JSON file inside.'
+        : 'Tell your agent where to place it. The instructions include setup, code and checks.';
+  $('task').wrap = agent ? 'soft' : 'off';
+  $('task').value = agent ? example.agent : example.code;
+  $('task').scrollTop = 0;
+  $('task').scrollLeft = 0;
+  $('files').hidden = agent && !clip;
+}
+function render() {
+  player?.destroy();
+  player = null;
+  $('picture').replaceChildren();
+  design = null;
+  const word = mode === 'word',
+    media = mode === 'media';
+  const background = ink === colors.Ink ? '#faf9ff' : '#13111d';
+  tell('');
+  $('manual').hidden = true;
+  for (const id of ['word', 'ring', 'media'])
+    $(id).setAttribute('aria-pressed', String(mode === id));
+  for (const id of ['drift', 'custom']) $(id).setAttribute('aria-pressed', String(selected === id));
+  Array.from($('inks').children).forEach((b, i) =>
+    b.setAttribute('aria-pressed', String(Object.values(colors)[i] === ink)),
+  );
+  for (const id of ['textfield', 'fontfield']) $(id).hidden = !word;
+  for (const id of ['toggle', 'effectfield']) $(id).hidden = word;
+  for (const id of ['presetbar', 'densityfield']) $(id).hidden = mode !== 'ring';
+  for (const id of ['clipbar', 'uploadnote']) $(id).hidden = !media;
+  $('progress').hidden = !media || !$('progress').textContent;
+  $('panel').classList.toggle('is-clip', media);
+  $('canvas').classList.toggle('light', ink === colors.Ink);
+  $('picture').classList.toggle('motion', !word);
+  $('action').textContent = word ? 'Download SVG' : 'Download HTML';
+  $('advice').textContent = word
+    ? 'Transparent SVG · No script, package or webfont required.'
+    : 'Standalone HTML · Includes the player and animation. No install or network needed.';
+  if (word) {
+    const text = $('name').value.trim(),
+      font = $('font').value;
+    try {
+      const options = { text, font, color: ink };
+      const { svg, columns, lines } = wordmark(options);
+      const filename =
+        (text
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '') || 'wordmark') + '.svg';
+      design = { options, svg, columns, lines, filename, background };
+      $('picture').replaceChildren(
+        new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement,
+      );
+      $('info').textContent = `${columns} columns × ${lines} rows`;
+      if (columns > 130) tell('This is a wide design. Check legibility on a phone.');
+    } catch (e) {
+      $('info').textContent = '';
+      tell(text ? e.message : 'Enter a name or short phrase.', true);
+    }
+  } else {
+    const id = media ? selected : $('preset').value;
+    const options = {
+      ...(media
+        ? { clip: clips[id], label: id === 'drift' ? 'Drifting jellyfish' : 'Converted ASCII clip' }
+        : { preset: id, columns: Number($('density').value) }),
+      interactive: $('effect').value === 'on',
+      color: ink,
+      background,
+    };
+    const source = sceneSource(options);
+    design = { options, filename: id + '.html', background };
+    $('info').textContent = media
+      ? `${source.frames.length} frames · ${source.width} × ${source.height}`
+      : options.interactive
+        ? 'Move across the animation'
+        : presets[id];
+    $('readout').textContent = `${source.width} columns × ${source.height} rows`;
+    player = createAscii($('picture'), {
+      src: source,
+      color: ink,
+      autoplay: false,
+      loop: true,
+      effect: options.interactive ? repel() : undefined,
+      label: sceneLabel(options),
+    });
+    play();
+  }
+  for (const k of ['action', 'copy', 'agent', 'code']) $(k).disabled = !design;
+  panel();
+}
+function route() {
+  const hash = location.hash.slice(1);
+  if (Object.hasOwn(presets, hash)) {
+    mode = 'ring';
+    $('preset').value = hash;
+  } else if (hash === 'drift' || hash === 'custom' || hash === 'media') {
+    mode = 'media';
+    selected = hash === 'custom' && clips.custom ? 'custom' : 'drift';
+  } else mode = 'word';
+  render();
+}
+function navigate(next) {
+  if (location.hash !== '#' + next) history.pushState(null, '', '#' + next);
+  route();
+}
+window.addEventListener('hashchange', route);
+$('word').onclick = () => navigate('word');
+$('ring').onclick = () => navigate($('preset').value);
+$('media').onclick = () => navigate(selected);
+$('preset').onchange = () => navigate($('preset').value);
+for (const k of ['drift', 'custom']) $(k).onclick = () => navigate(k);
+for (const k of ['name', 'font', 'density', 'effect']) $(k).oninput = render;
+$('toggle').onclick = () => {
+  paused = !paused;
+  play();
 };
-$('vanilla').onclick = () => {
-  react = false;
-  snippet();
+motion.onchange = () => {
+  paused = motion.matches;
+  play();
 };
-$('play').onclick = () => {
-  playing = !playing;
-  playing ? player.play() : player.pause();
-  control();
-};
-motion.addEventListener('change', () => {
-  playing = !motion.matches;
-  preview();
-});
 $('import').onclick = () => $('file').click();
 $('file').onchange = async () => {
   const file = $('file').files[0];
   if (!file) return;
   $('file').value = '';
   $('import').disabled = true;
-  tell('Reading clip…');
+  $('progress').hidden = false;
+  $('progress').textContent = 'Reading clip…';
   try {
-    sources.custom = await convertMedia(file, {
-      onProgress: (n, total) => tell(`Converting locally · ${n} / ${total}`),
+    clips.custom = await convertMedia(file, {
+      onProgress: (i, count) => {
+        $('progress').textContent = `Converting locally · ${i} / ${count}`;
+      },
     });
-    id = 'custom';
     $('custom').hidden = false;
-    tell('');
-    preview();
+    $('progress').textContent = '';
+    $('progress').hidden = true;
+    selected = 'custom';
+    if (mode === 'media') navigate('custom');
   } catch (e) {
-    tell(e.message);
+    $('progress').textContent = e.message;
   } finally {
     $('import').disabled = false;
   }
 };
-$('save').onclick = () => {
-  const link = document.createElement('a');
-  const url = URL.createObjectURL(
-    new Blob([JSON.stringify(sources[id])], { type: 'application/json' }),
+function save(file, data, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([data], { type }));
+  a.download = file;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  tell(`Saved ${file}`);
+}
+async function copy(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    $('manual').hidden = true;
+    tell('Copied.');
+  } catch {
+    $('manual').hidden = false;
+    $('selection').value = text;
+    $('selection').focus();
+    $('selection').select();
+    tell('Clipboard unavailable. Use your copy shortcut on the selected text.');
+  }
+}
+$('downloadjson').onclick = () =>
+  save(`${selected}.json`, JSON.stringify(clips[selected]), 'application/json');
+$('action').onclick = () =>
+  save(
+    design.filename,
+    design.svg ?? documentHtml(design.options),
+    design.svg ? 'image/svg+xml' : 'text/html',
   );
-  link.href = url;
-  link.download = `${id}.json`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 30000);
-};
-for (const button of document.querySelectorAll('.copy')) {
-  button.innerHTML = copyIcon;
-  button.onclick = async () => {
-    const element = $(button.dataset.copy);
-    try {
-      await navigator.clipboard.writeText(element.textContent);
-      button.textContent = '✓';
-      setTimeout(() => (button.innerHTML = copyIcon), 1400);
-    } catch {
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      getSelection().removeAllRanges();
-      getSelection().addRange(range);
-      tell('Text selected. Use your usual copy shortcut.');
+$('copy').onclick = () => copy(design.svg ?? htmlFragment(design.options));
+for (const k of ['agent', 'code'])
+  $(k).onclick = () => {
+    open = open === k ? '' : k;
+    $('manual').hidden = true;
+    panel();
+    if (open) {
+      $('prompt').scrollIntoView({ block: 'nearest' });
+      $('copyagent').focus({ preventScroll: true });
     }
   };
-}
-preview();
+for (const k of ['react', 'vanilla'])
+  $(k).onclick = () => {
+    react = k === 'react';
+    $('manual').hidden = true;
+    panel();
+  };
+$('copyagent').onclick = () => copy($('task').value);
+$('copyinstall').onclick = () => copy(install);
+$('zip').onclick = () => {
+  const { options, svg, filename } = design;
+  const stem = filename.split('.')[0];
+  const { file, code, agent, instructions, asset } = handoff(design, react, true);
+  const files = {
+    [filename]: strToU8(svg ?? documentHtml(options)),
+    [file]: strToU8(code),
+    'AGENT.txt': strToU8(agent),
+    'README.txt': strToU8(
+      `Open ${filename} in your browser. No installation needed.\n\nFor ${file}:\n${install}\n${instructions}\nAGENT.txt includes placement and verification steps.`,
+    ),
+  };
+  if (asset) files[asset] = strToU8(JSON.stringify(options.clip));
+  save(stem + '.zip', zipSync(files, { level: 1 }), 'application/zip');
+};
+route();

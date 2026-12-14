@@ -5,6 +5,7 @@ import { chromium } from 'playwright';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { Ascii } from 'asciility/react';
+import { AsciiText } from 'asciility/text';
 
 let browser, script;
 const clip = {
@@ -23,11 +24,12 @@ before(async () => {
       contents: `
     import {createAscii} from 'asciility';
     import 'asciility/element';
-    import {Ascii} from 'asciility/react';
+    import {Ascii,AsciiText} from 'asciility/react';
     import {convertMedia} from 'asciility/convert';
     import {createElement as h, StrictMode} from 'react';
     import {hydrateRoot} from 'react-dom/client';
-    Object.assign(window,{createAscii,convertMedia,hydrate:(props)=>hydrateRoot(document.querySelector('#host'),h(StrictMode,null,h(Ascii,props)))})`,
+    const hydrateComponent = (Component) => (props) => hydrateRoot(document.querySelector('#host'), h(StrictMode, null, h(Component, props)));
+    Object.assign(window,{createAscii,convertMedia,hydrate:hydrateComponent(Ascii),hydrateText:hydrateComponent(AsciiText)})`,
     },
   });
   script = result.outputFiles[0].text;
@@ -172,4 +174,53 @@ test('GIF conversion preserves transparent margins and timestamps', async (t) =>
   assert.equal(result.frames.length, 4);
   assert.equal(result.frames[0].durationMs, 250);
   assert.ok(result.frames[0].text.split('\n').findIndex((line) => line.trim()) > 20);
+});
+
+test('static text fits its column before hydration and keeps a fixed grid in styled headings', async (t) => {
+  const props = { art: '  A   z  \r\n\r\nB     c----', label: 'A banner' };
+  const markup = renderToString(React.createElement(AsciiText, props));
+  const { p, requests } = await pageFor(t, markup);
+  await p.addStyleTag({
+    content: `#host {text-align:right;direction:rtl;text-transform:uppercase;
+    font:italic 42px serif;letter-spacing:7px;word-spacing:20px;line-height:3}`,
+  });
+  const banner = p.getByRole('img', { name: props.label });
+  const initial = await banner.boundingBox();
+  assert.equal(initial.width, 300);
+  assert.equal(initial.height, 150);
+  await p.evaluate((props) => {
+    window.root = hydrateText(props);
+  }, props);
+  await p.waitForTimeout(80);
+  assert.deepEqual(await banner.boundingBox(), initial);
+  for (const width of [123, 640]) {
+    await p.locator('#host').evaluate((el, w) => {
+      el.style.width = `${w}px`;
+    }, width);
+    const bounds = await banner.boundingBox();
+    assert.equal(bounds.width, width);
+    assert.equal(bounds.height, width / 2);
+    const columns = await banner.locator('text').evaluateAll((rows) =>
+      rows.map((row) => {
+        const p = row.getStartPositionOfChar(6);
+        return [Math.round(p.x), Number(p.y.toFixed(3)), row.getNumberOfChars()];
+      }),
+    );
+    assert.deepEqual(columns, [
+      [36, 8.5, 7],
+      [36, 30.5, 11],
+    ]);
+  }
+  assert.deepEqual(requests, []);
+  await p.evaluate(() => root.unmount());
+});
+
+test('static art accepts unpadded rows, stays decorative by default and escapes markup', () => {
+  const render = (art) => renderToString(React.createElement(AsciiText, { art }));
+  assert.equal(render('  \n\t'), '');
+  const rows = render([' a  ', '\t<svg>']);
+  assert.equal(rows, render(' a\n    <svg>'));
+  assert.match(rows, /viewBox="0 0 54 22"/);
+  assert.match(rows, /aria-hidden="true"/);
+  assert.match(rows, /&lt;svg&gt;/);
 });

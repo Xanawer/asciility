@@ -3,6 +3,8 @@ import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 
 const read = (path) => readFile(path, 'utf8');
+const { name, version } = JSON.parse(await read('package.json'));
+const tarball = `https://xanawer.github.io/asciility/${name}-${version}.tgz`;
 const {
   outputFiles: [bundle],
 } = await build({
@@ -11,26 +13,37 @@ const {
   minify: true,
   write: false,
   target: 'es2022',
+  define: { __TARBALL__: JSON.stringify(tarball), __VERSION__: JSON.stringify(version) },
 });
-const license = await read('node_modules/asciify-engine/LICENSE');
+const license = await read('THIRD_PARTY.md');
 const readCss = await read('playground/style.css');
-const { name, version } = JSON.parse(await read('package.json'));
 const pages = process.argv.includes('--pages');
-const base = pages ? 'https://xanawer.github.io/asciility/' : './';
+
 const html = (await read('playground/template.html'))
-  .replace('{{tarball}}', `${base}${name}-${version}.tgz`)
   .replace('{{version}}', version)
   .replace('/*CSS*/', () => readCss)
   .replace(
     '/*JS*/',
-    () => `/*! asciify-engine\n${license}\n*/\n${bundle.text.replace(/<\/script/gi, '<\\/script')}`,
+    () =>
+      `/*! Asciility third-party notices\n${license}\n*/\n${bundle.text.replace(/<\/script/gi, '<\\/script')}`,
   );
 const output = pages ? 'site' : 'playground';
 if (pages) {
+  // Keep copied commands in sync with the tarball the page actually serves.
+  for (const file of ['README.md', 'llms.txt']) {
+    if (!(await read(file)).includes(tarball)) throw new Error(`Update the package URL in ${file}`);
+  }
   await mkdir(output, { recursive: true });
   await copyFile('dist/ascii-player.js', 'site/ascii-player.js');
   await copyFile('playground/drift.json', 'site/drift.json');
   await writeFile('site/.nojekyll', '');
+  await copyFile('llms.txt', 'site/llms.txt');
+  const { presets } = await import('asciility/presets');
+  const { fonts } = await import('asciility/lettering');
+  await writeFile(
+    'site/catalog.json',
+    JSON.stringify({ version, tarball, presets, fonts }, null, 2),
+  );
 }
 await writeFile(`${output}/index.html`, html);
 const core = await build({

@@ -1,7 +1,7 @@
 {
   "name": "asciility",
-  "version": "0.1.0-alpha.0",
-  "description": "Embed timed ASCII clips and procedural animations in a web page.",
+  "version": "0.1.0-alpha.2",
+  "description": "Generate responsive ASCII lettering and embed interactive animations, video clips and GIFs.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Xanawer/asciility.git"
@@ -24,7 +24,9 @@
   },
   "type": "module",
   "files": [
-    "dist"
+    "dist",
+    "THIRD_PARTY.md",
+    "llms.txt"
   ],
   "sideEffects": [
     "./dist/element.js",
@@ -38,6 +40,10 @@
     "./react": {
       "types": "./dist/react.d.ts",
       "import": "./dist/react.js"
+    },
+    "./text": {
+      "types": "./dist/text.d.ts",
+      "import": "./dist/text.js"
     },
     "./element": {
       "types": "./dist/element.d.ts",
@@ -54,12 +60,20 @@
     "./convert": {
       "types": "./dist/convert.d.ts",
       "import": "./dist/convert.js"
+    },
+    "./lettering": {
+      "types": "./dist/lettering.d.ts",
+      "import": "./dist/lettering.js"
+    },
+    "./embed": {
+      "types": "./dist/embed.d.ts",
+      "import": "./dist/embed.js"
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && esbuild dist/element.js --bundle --minify --target=es2022 --outfile=dist/ascii-player.js",
+    "build": "node scripts/fonts.mjs && tsc -p tsconfig.json && esbuild dist/element.js --bundle --minify --target=es2022 --outfile=dist/ascii-player.js && node scripts/standalone.mjs",
     "playground": "npm run build && node scripts/playground.mjs",
-    "test": "npm run build && node --test tests/*.test.mjs",
+    "test": "npm run playground && node --test tests/*.test.mjs",
     "prepack": "npm run build",
     "pages": "npm run build && node scripts/playground.mjs --pages && npm pack --ignore-scripts --pack-destination site"
   },
@@ -79,9 +93,14 @@
     "@types/react": "19.3.3",
     "asciify-engine": "5.1.36",
     "esbuild": "0.28.2",
+    "fflate": "0.8.4",
+    "figlet": "1.13.0",
     "playwright": "1.66.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "typescript": "6.0.3"
+  },
+  "bin": {
+    "asciility": "dist/cli.js"
   }
 }

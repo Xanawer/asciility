@@ -1,0 +1,64 @@
+import standalone from './standalone.js';
+import { layout, toSvg } from './lettering.js';
+
+// A frame or label may contain delimiters such as </script>. Keep it data.
+function js(value) {
+  return JSON.stringify(value)
+    .replaceAll('<', '\\u003c')
+    .replaceAll('>', '\\u003e')
+    .replaceAll('&', '\\u0026');
+}
+export function htmlFragment(scene) {
+  return `<div></div><script type="application/json">${js(scene)}</script><script>${standalone}</script>`;
+}
+export function documentHtml(scene) {
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ASCII animation</title><body style="margin:0"><main>${htmlFragment(scene)}</main></body></html>`;
+}
+
+// A snippet embeds the clip. A ZIP can use an adjacent JSON file instead,
+// keeping both the source file and the agent's context small.
+function clipCode(clip, asset) {
+  if (!clip) return '';
+  if (asset) return `import frames from './${asset}';\n`;
+  return `\nconst frames = ${js(clip)};\n`;
+}
+export function component(scene, asset) {
+  if ('text' in scene)
+    return `import { AsciiText } from 'asciility/text';
+
+export default function Wordmark() {
+  return <AsciiText text={${js(scene.text)}} font={${js(scene.font)}} color={${js(scene.color)}} />;
+}`;
+  const { clip, ...opts } = scene;
+  const attributes = Object.entries(opts)
+    .map(([key, value]) => `${key}={${js(value)}}`)
+    .join('\n      ');
+  return `import { AsciiScene } from 'asciility/react';
+${clipCode(clip, asset)}
+export default function AsciiArtwork() {
+  return (
+    <AsciiScene
+      ${clip ? 'clip={frames}\n      ' : ''}${attributes}
+    />
+  );
+}`;
+}
+export function javascript(scene, asset) {
+  if ('text' in scene)
+    return `import { toSvg } from 'asciility/lettering';\n\nconst svg = toSvg(${js(scene)});\ndocument.body.insertAdjacentHTML('beforeend', svg);`;
+  const { clip, ...opts } = scene;
+  return `import { mountScene } from 'asciility/embed';
+${clipCode(clip, asset)}
+const host = document.createElement('div');
+document.body.append(host);
+const player = mountScene(host, {
+  ${clip ? 'clip: frames,\n  ' : ''}${Object.entries(opts)
+    .map(([key, value]) => `${key}: ${js(value)}`)
+    .join(',\n  ')}
+});
+// To remove it: player.destroy(); host.remove();`;
+}
+export function wordmark(options) {
+  const { width, height } = layout(options);
+  return { svg: toSvg(options), columns: width / 6, lines: height / 11 };
+}

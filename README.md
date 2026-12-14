@@ -8,14 +8,21 @@
   <a href="#api">API</a>
 </p>
 
-**Asciility** turns a short video, a GIF, or a function of time into animated text. The player draws each frame in a single responsive `<pre>`. It has no runtime dependencies and pauses when the animation scrolls out of view.
+**Asciility** turns a name into an SVG and a GIF, short video or mathematical pattern into a responsive ASCII animation. Download a finished file, or control playback from your site. The player uses a single `<pre>`, needs no runtime dependencies and pauses offscreen.
 
-- **[Drift](https://xanawer.github.io/asciility/)** plays a four-second jellyfish video as 72 text frames. Try **Import clip** with your own file. Conversion happens in your browser.
-- **[Torus](https://xanawer.github.io/asciility/#torus)** draws a rotating ring from math alone. Move your pointer through it, then switch **Repel** off to see the difference.
+| I want to… | Start here |
+| --- | --- |
+| Put my name in ASCII on a page | [Type a wordmark](https://xanawer.github.io/asciility/#word) and download the SVG. No script or webfont. |
+| Embed an interactive animation | [Try the ring](https://xanawer.github.io/asciility/#torus), choose from ten presets, then **Copy HTML** or **Download HTML**. The player is included. |
+| Convert a GIF or video | [Try Drift](https://xanawer.github.io/asciility/#drift) (72 frames in 4 seconds) or choose **Import clip**. Conversion happens in your browser. |
+| Use React or JavaScript | Choose **View code**. Copy the install command and the example. Clip snippets include their frames. |
+| Give a design to a coding agent | Choose **Give to agent**, copy the instructions and specify where it goes. For a clip, attach the ZIP too. The frames stay out of the prompt. |
+
+[Agent guide](https://xanawer.github.io/asciility/llms.txt) · [Preset catalog](https://xanawer.github.io/asciility/catalog.json) · [CLI](#cli) · [Font and library credits](THIRD_PARTY.md)
 
 ## Try it in HTML
 
-Paste this into an HTML file and open it in your browser. No build step or package manager required.
+For a hosted example, paste this into an HTML file and open it in your browser. For an offline file, use **Download HTML** in the playground.
 
 ```html
 <script src="https://xanawer.github.io/asciility/ascii-player.js" defer></script>
@@ -28,19 +35,59 @@ Paste this into an HTML file and open it in your browser. No build step or packa
 ></ascii-player>
 ```
 
-To use your own animation, open the [playground](https://xanawer.github.io/asciility/), choose **Import clip**, then click **JSON**. Save the download in your site's public folder and change `src` to its URL. Serve local clips over HTTP rather than `file:`.
+To use your own animation, open [GIF / Video](https://xanawer.github.io/asciility/#drift), choose **Import clip**, then click **JSON**. Save the download in your site's public folder and change `src` to its URL. Serve local clips over HTTP rather than `file:`.
 
 ## Install
 
 This ESM alpha installs directly from GitHub Pages, not the npm registry:
 
 ```sh
-npm install https://xanawer.github.io/asciility/asciility-0.1.0-alpha.0.tgz
+npm install https://xanawer.github.io/asciility/asciility-0.1.0-alpha.2.tgz
 ```
 
 The package includes TypeScript declarations. React and the converter are optional peers. A plain JavaScript site needs neither.
 
+## CLI
+
+After installing, run these from the project root. The CLI uses Node 22.15+ and writes to stdout unless you pass `-o`. It refuses to overwrite files.
+
+```sh
+npx asciility list --json
+npx asciility text "James Lim" --font big-money -o name.svg
+npx asciility preset torus --interactive -o ring.html
+npx asciility add waves -o AsciiArtwork.tsx
+```
+
+`add` generates React source. Import the component where you want it. For a one-off SVG without adding anything to your dependencies:
+
+```sh
+npm exec --package=https://xanawer.github.io/asciility/asciility-0.1.0-alpha.2.tgz -- asciility text "Hi" -o hi.svg
+```
+
+For local conversion, install Playwright alongside Asciility and use a short clip. The CLI runs Chromium with network requests blocked. `embed` packages the JSON and player into a single HTML file.
+
+```sh
+npm install -D playwright
+npx playwright install chromium
+npx asciility convert movie.mp4 --columns 112 -o movie.json
+npx asciility embed movie.json --interactive -o movie.html
+```
+
 ## JavaScript
+
+In a bundled JavaScript app, run this after the page body exists. `mountScene` adds a player and a pause button. It starts on a still frame when the visitor prefers reduced motion.
+
+```js
+import { mountScene } from 'asciility/embed';
+
+const host = document.createElement('div');
+document.body.append(host);
+const scene = mountScene(host, { preset: 'waves', interactive: true });
+// On unmount: scene.destroy(); host.remove();
+```
+
+<details>
+<summary><strong>Control the player directly</strong></summary>
 
 Give the player a host element. Set its height to fit a specific layout, or let the animation's aspect ratio determine the height.
 
@@ -64,7 +111,30 @@ const player = createAscii('#hero', {
 
 `repel()` pushes characters away from the pointer. Its radius is in character columns. Replace `torus(...)` with `'/drift.json'` to apply the same effect to the [jellyfish clip](https://xanawer.github.io/asciility/drift.json).
 
+</details>
+
 ## React and Next.js
+
+```tsx
+import { AsciiText } from 'asciility/text';
+import { AsciiScene } from 'asciility/react';
+
+export default function Hero() {
+  return (
+    <section>
+      <h1><AsciiText text="James Lim" /></h1>
+      <AsciiScene preset="torus" interactive />
+    </section>
+  );
+}
+```
+
+`AsciiScene` includes the poster, playback controls and reduced-motion behavior. Pass either `preset` and optional `columns`, or `clip` with imported JSON. Set `color`, `background`, `label` and `interactive` as needed. `AsciiTorus` is shorthand for `AsciiScene` with the `torus` preset. All ten presets run without media files:
+
+`torus` · `waves` · `orbit` · `helix` · `ripple` · `terrain` · `globe` · `rain` · `tunnel` · `plasma`
+
+<details>
+<summary><strong>Customize generators and effects</strong></summary>
 
 React 18+ is an optional peer. The `/react` module includes the `use client` directive. For a client-side animation, keep the generator and effect outside the component so re-renders don't restart playback.
 
@@ -82,6 +152,8 @@ export default function Hero() {
   return <Ascii src={ring} effect={push} label="A rotating ring" />;
 }
 ```
+
+</details>
 
 <details>
 <summary><strong>Next.js: show a poster before hydration</strong></summary>
@@ -102,9 +174,42 @@ The poster appears in the initial HTML. Visitors who prefer reduced motion won't
 
 </details>
 
+## Static ASCII lettering
+
+Use `text` for a single line of printable ASCII (up to 256 characters). Choose `big-money` (Big Money-nw), `standard` or `small`. The default is `big-money`. Without React, use `renderText` for rows or `toSvg` for a complete SVG:
+
+```js
+import { renderText, toSvg } from 'asciility/lettering';
+
+const art = renderText('Hi', 'small');
+const svg = toSvg({ text: 'Hi', font: 'standard', color: '#134840' });
+```
+
+For an existing drawing, pass `art` instead of `text`:
+
+```tsx
+import { AsciiText } from 'asciility/text';
+
+const hello = [
+  '#  #  ###',
+  '#  #   #',
+  '####   #',
+  '#  #   #',
+  '#  #  ###',
+];
+
+export function Greeting() {
+  return <AsciiText art={hello} label="Hi" style={{ maxWidth: '16rem' }} />;
+}
+```
+
+`art` accepts a multiline string or a list of rows. Use `String.raw` for backslashes. Leading spaces and blank rows count, tabs expand to four spaces, and trailing spaces don't affect the grid. Use single-cell ASCII characters.
+
+The SVG fills its container and reserves its aspect ratio in the initial HTML. Each row starts at the same column even under `text-align: right`. Generated text is bold and uses the input as its accessible name. Existing drawings inherit font weight and are decorative unless you supply `label`. Use `label=""` to hide a redundant graphic from screen readers. `asciility/text` works in React Server Components without the animation player. `asciility/react` also exports `AsciiText`.
+
 ## Convert a GIF or video
 
-Use the [playground](https://xanawer.github.io/asciility/) for a one-off conversion. To add an importer to your own app, install the MIT-licensed [asciify-engine](https://github.com/ayangabryl/asciify-engine) shape matcher alongside Asciility:
+Use [GIF / Video](https://xanawer.github.io/asciility/#drift) for a one-off conversion. To add an importer to your own app, install the MIT-licensed [asciify-engine](https://github.com/ayangabryl/asciify-engine) shape matcher alongside Asciility:
 
 ```sh
 npm install asciify-engine@5.1.36
@@ -224,7 +329,7 @@ npm pack            # build the installable tarball
 To test a local build in another app, copy the `.tgz` into the app's directory and run:
 
 ```sh
-npm install ./asciility-0.1.0-alpha.0.tgz
+npm install ./asciility-0.1.0-alpha.2.tgz
 ```
 
 `npm run pages` builds the public playground, HTML player, sample clip and package archive in `site/`. The offline playground uses the same public imports. Its embedded clip and converter are not part of the player bundle.
