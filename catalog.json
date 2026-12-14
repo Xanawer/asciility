@@ -1,0 +1,21 @@
+{
+  "version": "0.1.0-alpha.2",
+  "tarball": "https://xanawer.github.io/asciility/asciility-0.1.0-alpha.2.tgz",
+  "presets": {
+    "torus": "Rotating ring",
+    "waves": "Silk waves",
+    "orbit": "Orbit trails",
+    "helix": "Double helix",
+    "ripple": "Water ripples",
+    "terrain": "Wireframe terrain",
+    "globe": "Spinning globe",
+    "rain": "Glyph rain",
+    "tunnel": "Star tunnel",
+    "plasma": "Plasma field"
+  },
+  "fonts": [
+    "big-money",
+    "standard",
+    "small"
+  ]
+}
