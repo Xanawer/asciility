@@ -1,15 +1,14 @@
 import { createAscii } from 'asciility';
 import { mountTypecase } from './typecase.js';
 import { mountPica } from './pica.js';
-import { proofStock, setGrid } from './proof.js';
+import { proofStock, setGrid, previewHtml } from './proof.js';
 import { presets } from 'asciility/presets';
 import { sceneSource, sceneLabel } from 'asciility/embed';
 import { repel } from 'asciility/effects';
-import { convertMedia } from 'asciility/convert';
+import { clipSource } from './clip-source.js';
 import { wordmark, documentHtml, htmlFragment } from '../dist/exports.js';
 import { zipSync, strToU8 } from 'fflate';
 import { handoff, install } from './handoff.js';
-import drift from './drift.json';
 
 const $ = (id) => document.getElementById(id);
 const colors = {
@@ -22,11 +21,10 @@ const colors = {
 };
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const pica = mountPica($('pica'), $('pica-toggle'), motion);
-const clips = { drift };
+const media = clipSource(updateMedia);
 let ink = colors.Vermilion,
   paused = motion.matches,
   mode = 'word',
-  selected = 'drift',
   player,
   design,
   open = '',
@@ -36,19 +34,13 @@ const typecase = mountTypecase(() => {
   render();
   pica.edit();
 });
-$('picker').oninput = () => {
-  ink = $('picker').value;
-  render();
-};
+$('picker').oninput = () => applyInk($('picker').value);
 for (const [name, value] of Object.entries(colors)) {
   const b = document.createElement('button');
   b.setAttribute('aria-label', name);
   b.title = name;
   b.style.setProperty('--color', value);
-  b.onclick = () => {
-    ink = value;
-    render();
-  };
+  b.onclick = () => applyInk(value);
   $('inks').append(b);
 }
 for (const [id, name] of Object.entries(presets)) $('preset').add(new Option(name, id));
@@ -65,72 +57,122 @@ function play() {
   $('playLabel').textContent = paused ? 'Play' : 'Pause';
   $('playIcon').setAttribute('d', paused ? 'M4 2v14l11-7z' : 'M4 2h3v14H4zm7 0h3v14h-3z');
 }
+function canExport() {
+  return !!design && !(mode === 'media' && media.busy);
+}
 function panel() {
   const agent = open === 'agent';
+  const ready = canExport();
   for (const k of ['agent', 'code'])
-    $(k).setAttribute('aria-expanded', String(!!design && open === k));
-  $('prompt').hidden = !open || !design;
+    $(k).setAttribute('aria-expanded', String(ready && open === k));
+  $('prompt').hidden = !open || !ready;
+  $('frame-data').open = false;
+  $('frame-data').hidden = true;
+  $('frame-json').value = '';
   if ($('prompt').hidden) {
     $('task').value = '';
     return;
   }
-  const example = handoff(design, react, agent);
-  const clip = !!design.options.clip;
+  const clip = design.options.clip;
+  // Show the ZIP's small module. Only serialize the entire clip on copy or
+  // when the reader explicitly expands the frame data.
+  const example = handoff(design, react, agent || !!clip);
   $('targets').hidden = agent && !!design.svg;
   $('heading').textContent = agent ? 'Agent instructions' : 'Embed code';
   $('react').setAttribute('aria-pressed', String(react));
   $('vanilla').setAttribute('aria-pressed', String(!react));
   $('setup').hidden = agent;
   $('copyagent').textContent = agent ? 'Copy for agent' : 'Copy code';
+  if (!agent && clip) {
+    $('frame-data').hidden = false;
+    $('frame-summary').textContent = `Frame data: ${example.asset} (${clip.frames.length} frames)`;
+  }
   $('instructions').textContent = !agent
-    ? example.instructions
+    ? (clip ? 'Preview shows the ZIP version. Copy code includes the frames inline. ' : '') +
+      example.instructions
     : design.svg
       ? 'Tell your agent where to place the wordmark. The SVG is included.'
       : clip
         ? 'Attach the ZIP below with these instructions. Your agent needs the JSON file inside.'
         : 'Tell your agent where to place it. The instructions include setup, code and checks.';
-  $('task').wrap = agent ? 'soft' : 'off';
+  $('task').wrap = agent || clip ? 'soft' : 'off';
   $('task').value = agent ? example.agent : example.code;
   $('task').scrollTop = 0;
   $('task').scrollLeft = 0;
   $('files').hidden = agent && !clip;
 }
-function render() {
-  player?.destroy();
-  player = null;
-  $('picture').replaceChildren();
-  design = null;
-  const word = mode === 'word',
-    media = mode === 'media';
+$('frame-data').ontoggle = () => {
+  const clip = design?.options.clip;
+  $('frame-json').value =
+    $('frame-data').open && clip && canExport() ? JSON.stringify(clip, null, 2) : '';
+};
+function updateActions() {
+  const ready = canExport();
+  for (const id of [
+    'action',
+    'copy',
+    'code',
+    'agent',
+    'copyagent',
+    'copyinstall',
+    'zip',
+    'preview',
+  ])
+    $(id).disabled = !ready;
+  $('downloadjson').disabled = !ready || !design.options.clip;
+  $('manual').hidden = true;
+  $('selection').value = '';
+  tell('');
+  panel();
+}
+function updateMedia(success) {
+  if (mode !== 'media') return;
+  if (success) return navigate('custom');
+  media.display();
+  $('restore-clip').disabled = media.busy;
+  updateActions();
+}
+function motionColors(stock) {
+  return { color: ink, background: stock === 'white' ? '#ffffff' : '#000000' };
+}
+function applyInk(value) {
+  ink = value;
+  if (mode === 'word') return render();
+  // Ink is presentation only. Keep the player, its clock and the exact frame.
+  const stock = paint();
+  if (design) design = { ...design, options: { ...design.options, ...motionColors(stock) } };
+  updateActions();
+}
+function paint() {
   const stock = proofStock(ink);
-  const background = stock === 'white' ? '#ffffff' : '#000000';
   $('picker').value = ink;
   $('hex').textContent = ink.toUpperCase();
-  tell('');
-  $('manual').hidden = true;
-  for (const id of ['word', 'ring', 'media'])
-    $(id).setAttribute('aria-pressed', String(mode === id));
-  for (const id of ['drift', 'custom']) $(id).setAttribute('aria-pressed', String(selected === id));
   Array.from($('inks').children).forEach((b, i) =>
     b.setAttribute('aria-pressed', String(Object.values(colors)[i] === ink)),
   );
-  for (const id of ['textfield', 'fontfield']) $(id).hidden = !word;
-  for (const id of ['toggle', 'effectfield']) $(id).hidden = word;
-  for (const id of ['presetbar', 'densityfield']) $(id).hidden = mode !== 'ring';
-  for (const id of ['clipbar', 'downloadjson']) $(id).hidden = !media;
-  $('progress').hidden = !media || !$('progress').textContent;
-  $('readout').hidden = word;
-  $('canvas').classList.toggle('motion', !word);
-  $('actionLabel').textContent = word ? 'Download SVG' : 'Download HTML';
-  $('action').title = word
-    ? 'Transparent SVG. No scripts or external fonts.'
-    : `Standalone animation on a ${stock} background. No network required.`;
-  $('advice').hidden = !word;
-  if (word) {
-    const text = $('name').value.trim(),
-      font = typecase.font();
+  $('advice').textContent = mode === 'word' ? 'Transparent SVG' : `HTML: ${stock}`;
+  $('action').title =
+    mode === 'word'
+      ? 'Transparent SVG. No scripts or external fonts.'
+      : `Standalone animation on a ${stock} background. No network required.`;
+  return stock;
+}
+const limit = 36;
+function drawWord(stock) {
+  const input = $('name');
+  const raw = input.value;
+  const text = raw.trim();
+  const count = raw.length;
+  $('count').textContent = `${count} / ${limit}`;
+  let error = '';
+  if (!text) error = 'Enter a name or short phrase.';
+  else if (count > limit)
+    error = `Remove ${count - limit} character${count - limit === 1 ? '' : 's'} to fit the ${limit}-character limit.`;
+  else if (/[^ -~]/.test(raw))
+    error = 'Use English letters, numbers, spaces and ASCII punctuation.';
+  if (!error) {
     try {
-      const options = { text, font, color: ink };
+      const options = { text, font: typecase.font(), color: ink };
       const { svg, columns, lines } = wordmark(options);
       const filename =
         (text
@@ -143,43 +185,73 @@ function render() {
       );
       setGrid(columns, lines);
       $('info').textContent = `${columns} columns × ${lines} rows`;
-      if (columns > 130) tell('This is a wide design. Check legibility on a phone.');
     } catch (e) {
-      setGrid();
-      $('info').textContent = '';
-      tell(text ? e.message : 'Enter a name or short phrase.', true);
+      error = e.message;
     }
-  } else {
-    const id = media ? selected : $('preset').value;
-    const options = {
-      ...(media
-        ? { clip: clips[id], label: id === 'drift' ? 'Drifting jellyfish' : 'Converted ASCII clip' }
-        : { preset: id, columns: Number($('density').value) }),
-      interactive: $('effect').value === 'on',
-      color: ink,
-      background,
-    };
-    const source = sceneSource(options);
-    design = { options, filename: id + '.html' };
-    $('info').textContent = media
-      ? `${source.frames.length} frames`
-      : options.interactive
-        ? 'Move across the animation'
-        : presets[id];
-    $('readout').textContent = `${source.width} columns × ${source.height} rows`;
-    player = createAscii($('picture'), {
-      src: source,
-      color: ink,
-      autoplay: false,
-      loop: true,
-      effect: options.interactive ? repel() : undefined,
-      label: sceneLabel(options),
-    });
-    play();
-    setGrid(source.width, source.height);
   }
-  for (const k of ['action', 'copy', 'agent', 'code']) $(k).disabled = !design;
-  panel();
+  input.setAttribute('aria-invalid', String(!!error));
+  $('text-error').textContent = error;
+  if (error) {
+    design = null;
+    setGrid();
+    $('info').textContent = '';
+  }
+}
+function drawMotion(stock) {
+  const isClip = mode === 'media';
+  const id = isClip ? media.id : $('preset').value;
+  const options = {
+    ...(isClip
+      ? { clip: media.clip, label: id === 'drift' ? 'Drifting jellyfish' : 'Converted ASCII clip' }
+      : { preset: id, columns: Number($('density').value) }),
+    interactive: $('effect').value === 'on',
+    ...motionColors(stock),
+  };
+  const source = sceneSource(options);
+  design = { options, filename: id + '.html' };
+  $('info').textContent = isClip
+    ? `${source.frames.length} frames`
+    : options.interactive
+      ? 'Move across the animation'
+      : presets[id];
+  $('readout').textContent = `${source.width} columns × ${source.height} rows`;
+  player = createAscii($('picture'), {
+    src: source,
+    autoplay: false,
+    loop: true,
+    effect: options.interactive ? repel() : undefined,
+    label: sceneLabel(options),
+  });
+  play();
+  setGrid(source.width, source.height);
+}
+function render() {
+  player?.destroy();
+  player = null;
+  $('picture').replaceChildren();
+  design = null;
+  const word = mode === 'word',
+    isClip = mode === 'media',
+    missing = isClip && !media.clip;
+  const stock = paint();
+  for (const id of ['word', 'ring', 'media'])
+    $(id).setAttribute('aria-pressed', String(mode === id));
+  for (const id of ['textfield', 'fontfield']) $(id).hidden = !word;
+  for (const id of ['toggle', 'effectfield', 'preview', 'readout']) $(id).hidden = word || missing;
+  for (const id of ['presetbar', 'densityfield']) $(id).hidden = mode !== 'ring';
+  for (const id of ['clipbar', 'downloadjson']) $(id).hidden = !isClip;
+  if (isClip) media.display();
+  $('restore-clip').disabled = media.busy;
+  $('canvas').classList.toggle('motion', !word);
+  $('actionLabel').textContent = word ? 'Download SVG' : 'Download HTML';
+  $('missing-clip').hidden = !missing;
+  $('advice').hidden = missing;
+  if (word) drawWord(stock);
+  else if (missing) {
+    setGrid();
+    $('info').textContent = 'No clip selected';
+  } else drawMotion(stock);
+  updateActions();
 }
 function route() {
   const hash = location.hash.slice(1);
@@ -188,7 +260,7 @@ function route() {
     $('preset').value = hash;
   } else if (hash === 'drift' || hash === 'custom' || hash === 'media') {
     mode = 'media';
-    selected = hash === 'custom' && clips.custom ? 'custom' : 'drift';
+    media.select(hash);
   } else mode = 'word';
   render();
   if (hash === 'fonts') typecase.open();
@@ -201,7 +273,7 @@ function navigate(next) {
 window.addEventListener('hashchange', route);
 $('word').onclick = () => navigate('word');
 $('ring').onclick = () => navigate($('preset').value);
-$('media').onclick = () => navigate(selected);
+$('media').onclick = () => navigate(media.id);
 $('preset').onchange = () => navigate($('preset').value);
 for (const k of ['drift', 'custom']) $(k).onclick = () => navigate(k);
 for (const k of ['name', 'density', 'effect']) $(k).oninput = render;
@@ -218,31 +290,8 @@ motion.onchange = () => {
   paused = motion.matches;
   play();
 };
-$('import').onclick = () => $('file').click();
-$('file').onchange = async () => {
-  const file = $('file').files[0];
-  if (!file) return;
-  $('file').value = '';
-  $('import').disabled = true;
-  $('progress').hidden = false;
-  $('progress').textContent = 'Reading clip…';
-  try {
-    clips.custom = await convertMedia(file, {
-      onProgress: (i, count) => {
-        $('progress').textContent = `Converting frame ${i} of ${count}`;
-      },
-    });
-    $('custom').hidden = false;
-    $('progress').textContent = '';
-    $('progress').hidden = true;
-    selected = 'custom';
-    if (mode === 'media') navigate('custom');
-  } catch (e) {
-    $('progress').textContent = e.message;
-  } finally {
-    $('import').disabled = false;
-  }
-};
+$('restore-clip').onclick = () => $('import').click();
+$('preview').onclick = () => previewHtml(design.options);
 function save(file, data, type) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([data], { type }));
@@ -253,9 +302,11 @@ function save(file, data, type) {
   pica.print();
 }
 async function copy(text) {
+  const original = design;
   try {
     await navigator.clipboard.writeText(text);
   } catch {
+    if (!canExport() || original !== design) return;
     $('manual').hidden = false;
     $('selection').value = text;
     $('selection').focus();
@@ -263,12 +314,13 @@ async function copy(text) {
     tell('Clipboard unavailable. Use your copy shortcut on the selected text.');
     return;
   }
+  if (!canExport() || original !== design) return;
   $('manual').hidden = true;
   tell('Copied.');
   pica.print();
 }
 $('downloadjson').onclick = () =>
-  save(`${selected}.json`, JSON.stringify(clips[selected]), 'application/json');
+  save(`${media.id}.json`, JSON.stringify(design.options.clip), 'application/json');
 $('action').onclick = () =>
   save(
     design.filename,
@@ -285,7 +337,8 @@ function closePanel() {
 }
 $('close').onclick = closePanel;
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !$('typecase').open && !$('prompt').hidden) closePanel();
+  if (e.key === 'Escape' && !document.querySelector('dialog[open]') && !$('prompt').hidden)
+    closePanel();
 });
 for (const k of ['agent', 'code'])
   $(k).onclick = () => {
@@ -304,7 +357,10 @@ for (const k of ['react', 'vanilla'])
     $('manual').hidden = true;
     panel();
   };
-$('copyagent').onclick = () => copy($('task').value);
+$('copyagent').onclick = () =>
+  copy(
+    open === 'code' && design.options.clip ? handoff(design, react, false).code : $('task').value,
+  );
 $('copyinstall').onclick = () => copy(install);
 $('zip').onclick = () => {
   const { options, svg, filename } = design;

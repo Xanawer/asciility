@@ -375,6 +375,7 @@ figure {
   border-left: 1px dashed var(--tear);
 }
 #picture {
+  color: var(--ink);
   position: absolute;
   inset: var(--trim) max(9%, 44px) calc(var(--trim) * 0.82);
   touch-action: pan-y;
@@ -488,12 +489,14 @@ figcaption {
   min-height: 50px;
   gap: 8px;
   color: var(--note);
-  padding-top: 4px;
+  flex-wrap: wrap;
+  padding-block: 5px;
 }
 figcaption > div {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 18px;
+  align-items: center;
+  gap: 4px 12px;
 }
 #toggle {
   padding: 0 12px;
@@ -890,11 +893,12 @@ textarea[wrap='soft'] {
   figcaption {
     min-height: 40px;
     font-size: clamp(10px, 2.85vw, 13px);
-    padding-top: 0;
+    gap: 0 8px;
   }
   .motion + figcaption {
     min-height: 50px;
     font-size: 12px;
+    padding-block: 4px;
   }
   #panel {
     border: none;
@@ -1423,5 +1427,177 @@ body:has(#typecase[open]) {
 @media (max-width: 380px), (min-width: 560px) and (max-width: 680px) {
   #add-font svg {
     display: none;
+  }
+}
+
+/* Keep limits, errors and the selected source beside the setting they describe. */
+.text-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+#rule,
+#count,
+#text-error,
+#clipname,
+#lifetime {
+  font-size: 13px;
+  color: var(--note);
+  overflow-wrap: anywhere;
+}
+#rule {
+  margin-left: auto;
+}
+#count {
+  font-family: var(--mono);
+  white-space: nowrap;
+}
+#text-error:empty {
+  display: none;
+}
+#text-error,
+#progress.bad,
+#textfield:has([aria-invalid='true']) #count {
+  color: var(--red);
+}
+#text-error,
+#clipname {
+  margin-top: 8px;
+}
+#name[aria-invalid='true'] {
+  border-color: var(--red);
+}
+#clipname {
+  font-weight: 600;
+  color: var(--text);
+}
+#lifetime {
+  margin-top: 4px;
+}
+#missing-clip {
+  position: absolute;
+  inset: var(--trim) 10%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--key);
+  text-align: center;
+  font-size: 14px;
+}
+#missing-clip p {
+  max-width: 38ch;
+}
+#restore-clip {
+  border-color: currentColor;
+  margin-top: 4px;
+}
+#picture.full-size {
+  display: flex;
+  touch-action: auto;
+  overflow: auto;
+  overscroll-behavior-x: contain;
+}
+#picture.full-size svg {
+  flex: none;
+  margin: auto;
+  max-width: none !important;
+  width: var(--actual-width) !important;
+  height: var(--actual-height) !important;
+}
+#picture.full-size:focus-visible {
+  outline-color: var(--rule);
+  outline-width: 1px;
+}
+.proof-actions {
+  margin-left: auto;
+}
+#zoom,
+#preview {
+  min-height: 36px;
+  padding: 0 10px;
+  color: var(--text);
+  font:
+    600 14px Archivo,
+    sans-serif;
+}
+#zoom[aria-pressed='true'] {
+  border-color: var(--text);
+  background: var(--face);
+}
+#output-preview {
+  background: var(--face);
+  color: var(--text);
+  width: min(32rem, 94vw);
+  padding: 0;
+  max-width: none;
+  border: 1px solid var(--line);
+  max-height: 90dvh;
+}
+#output-preview::backdrop {
+  background: rgb(15 20 17 / 58%);
+}
+#output-preview .section-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--face);
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+}
+#output-heading {
+  font-size: 19px;
+  letter-spacing: -0.03em;
+}
+#output-close {
+  border: 0;
+  padding: 0;
+  width: 44px;
+}
+#frame-data {
+  margin-top: 10px;
+}
+#frame-data summary {
+  padding-block: 10px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+#frame-data summary:hover {
+  text-decoration: underline;
+}
+@media (max-width: 850px) {
+  figcaption > div {
+    gap: 2px 9px;
+  }
+  .motion + figcaption .measurements {
+    flex-basis: 100%;
+    justify-content: space-between;
+  }
+  .motion + figcaption .proof-actions {
+    width: 100%;
+    margin-top: 5px;
+  }
+  #preview {
+    margin-left: auto;
+  }
+  #zoom,
+  #preview,
+  #toggle {
+    padding: 0 8px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 380px) {
+  #rule,
+  #count {
+    font-size: 12px;
+  }
+  .measurements:has(#zoom:not([hidden])) {
+    flex: 1;
+  }
+  #zoom {
+    min-height: 32px;
   }
 }

@@ -224,7 +224,21 @@ for (const react of [true, false])
       if (type !== 'word') await p.waitForURL((u) => u.hash === '#' + type);
       await p.click('#copyagent');
       const code = await p.evaluate(() => window.copied);
-      assert.equal(code, await p.inputValue('#task'));
+      const shown = await p.inputValue('#task');
+      if (type === 'drift' || type === 'custom') {
+        const asset = type + '.json';
+        assert(shown.length < 800 && shown.includes(asset));
+        assert(!code.includes(asset));
+        assert(await p.locator('#task').evaluate((el) => el.scrollWidth <= el.clientWidth));
+        assert.equal(await p.inputValue('#frame-json'), '');
+        await p.click('#frame-summary');
+        await p.waitForFunction(() => !!document.querySelector('#frame-json').value);
+        const frames = JSON.parse(await p.inputValue('#frame-json'));
+        assert.equal(frames.frames.length, type === 'drift' ? 72 : 4);
+        const files = unzipSync(await getFile(p, '#zip'));
+        assert.deepEqual(JSON.parse(strFromU8(files[asset])), frames);
+        assert.equal(strFromU8(files[react ? 'AsciiArtwork.tsx' : 'artwork.js']), shown);
+      } else assert.equal(code, shown);
       await runCode(p, code, react);
       assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
@@ -413,8 +427,12 @@ test('Pica stays still with reduced motion, prints on success, and ignores faile
 
 test('typing triggers a short reaction, then the heart receipt takes priority and stops', async (t) => {
   const p = await start(t);
-  await p.clock.install();
+  // Let the preference change reset the sprite before starting the test clock.
+  // Otherwise that reset can race the first typing timer on a slow runner.
   await p.emulateMedia({ reducedMotion: 'no-preference' });
+  await p.evaluate(() => new Promise(requestAnimationFrame));
+  await p.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await p.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
   const cat = p.locator('#pica');
   const ready = await cat.textContent();
   await p.fill('#name', 'Shop');
@@ -633,5 +651,226 @@ test('drop a local file and carry only the drawing into code, SVG, handoff and Z
       JSON.stringify(Object.entries(files).map(([k, f]) => [k, strFromU8(f)])),
       /Private\.FLF|PRIVATE FONT COMMENT|flf2a|glyphs/,
     );
+  }
+});
+
+test('wordmark limits keep the full entry and explain invalid text at the field', async (t) => {
+  const p = await start(t);
+  await p.setViewportSize({ width: 375, height: 667 });
+  const text = '1234567890'.repeat(4);
+  const input = p.locator('#name');
+  await input.fill(text.slice(0, 35));
+  for (const n of [35, 36, 37]) {
+    if (n > 35) await input.press(text[n - 1]);
+    assert.equal(await input.inputValue(), text.slice(0, n));
+    assert.equal(await p.textContent('#count'), `${n} / 36`);
+    assert.equal(await p.isDisabled('#action'), n > 36);
+  }
+  // Insert the whole value in one operation as when pasting, not just keystrokes.
+  for (const n of [35, 36, 37, 40]) {
+    await input.selectText();
+    await p.keyboard.insertText(text.slice(0, n));
+    assert.equal(await input.inputValue(), text.slice(0, n));
+    assert.equal(await p.isDisabled('#action'), n > 36);
+  }
+  for (const [value, reason] of [
+    [text, /Remove 4/],
+    ['Zoë', /ASCII/],
+    ['', /Enter a name/],
+  ]) {
+    await input.fill(value);
+    assert.equal(await input.inputValue(), value);
+    assert.equal(await input.getAttribute('aria-invalid'), 'true');
+    assert.match(await input.getAttribute('aria-describedby'), /text-error/);
+    assert.match(await p.textContent('#text-error'), reason);
+    const field = await input.boundingBox(),
+      error = await p.locator('#text-error').boundingBox();
+    assert(error.y >= field.y + field.height && error.y + error.height < 667);
+    for (const id of ['action', 'copy', 'code', 'agent', 'zip'])
+      assert(await p.isDisabled('#' + id));
+    assert.equal(await p.locator('#picture svg').count(), 0);
+  }
+  await p.click('#browse');
+  assert.equal(await p.textContent('#sample-note'), 'Sample: Asciility');
+  await p.keyboard.press('Escape');
+  await input.fill(text.slice(0, 36));
+  assert.equal(await input.getAttribute('aria-invalid'), 'false');
+  assert.equal(await p.textContent('#text-error'), '');
+  assert.equal(
+    (await getFile(p, '#action')).toString(),
+    toSvg({ text: text.slice(0, 36), color: '#db3a24' }),
+  );
+});
+
+test('full-size lettering pans within the sheet and returns to the fitted view', async (t) => {
+  const p = await start(t);
+  await p.fill('#name', '1234567890'.repeat(3) + '123456');
+  const proof = p.locator('#picture'),
+    zoom = p.locator('#zoom');
+  await zoom.click();
+  assert.equal(await zoom.innerText(), 'Fit');
+  assert(await p.isHidden('#ruler'));
+  assert(
+    await proof.evaluate((el) => {
+      el.scrollLeft = el.scrollWidth;
+      return (
+        el.scrollLeft > 0 &&
+        el.querySelector('svg').getBoundingClientRect().width === 352 * 6 &&
+        el === document.activeElement &&
+        document.documentElement.scrollWidth <= innerWidth
+      );
+    }),
+  );
+  await p.keyboard.press('Escape');
+  assert(await zoom.evaluate((el) => el === document.activeElement));
+  assert(await proof.evaluate((el) => el.scrollWidth === el.clientWidth && !el.scrollLeft));
+  assert(await p.isVisible('#ruler'));
+  await zoom.click();
+  await p.click('#ring');
+  assert(await zoom.isHidden());
+  assert.equal(await proof.getAttribute('role'), null);
+});
+
+test('pending conversion locks all clip outputs and failed replacements preserve the named source', async (t) => {
+  const p = await start(t);
+  await p.click('#media');
+  await p.click('#code');
+  // Hold the actual file read so even a four-frame GIF has a deterministic pending state.
+  await p.evaluate(() => {
+    const read = File.prototype.arrayBuffer;
+    const gate = new Promise((resolve) => (window.resumeRead = resolve));
+    File.prototype.arrayBuffer = async function () {
+      await gate;
+      return read.call(this);
+    };
+  });
+  const downloads = [];
+  p.on('download', (d) => downloads.push(d.suggestedFilename()));
+  await p.setInputFiles('#file', 'tests/alpha.gif');
+  assert.match(await p.textContent('#progress'), /alpha.gif/);
+  for (const id of [
+    'action',
+    'downloadjson',
+    'code',
+    'copy',
+    'agent',
+    'preview',
+    'copyagent',
+    'zip',
+    'import',
+  ]) {
+    assert(await p.isDisabled('#' + id), id);
+    await p.locator('#' + id).evaluate((b) => b.click());
+  }
+  assert(await p.isHidden('#prompt'));
+  assert.equal(await p.inputValue('#task'), '');
+  await p.getByRole('button', { name: 'Cobalt' }).click();
+  await p.click('#word');
+  assert(await p.isEnabled('#action'));
+  await p.click('#media');
+  assert(await p.isDisabled('#downloadjson'));
+  await p.evaluate(() => window.resumeRead());
+  await p.waitForURL((u) => u.hash === '#custom');
+  const first = await getFile(p, '#downloadjson');
+  assert.deepEqual(downloads, ['custom.json']);
+  assert.equal(JSON.parse(first).frames.length, 4);
+  assert.equal(await p.textContent('#clipname'), 'Selected: alpha.gif');
+  assert(await p.isVisible('#lifetime'));
+  await p.setInputFiles('#file', {
+    name: 'broken.gif',
+    mimeType: 'image/gif',
+    buffer: Buffer.from('oops'),
+  });
+  await p.waitForSelector('#import:enabled');
+  assert.match(await p.textContent('#progress'), /broken.gif.*alpha.gif.*still selected.*Try/);
+  assert.deepEqual(await getFile(p, '#downloadjson'), first);
+  await p.click('#drift');
+  assert(await p.isHidden('#progress'));
+  await p.click('#custom');
+  assert.equal(await p.textContent('#clipname'), 'Selected: alpha.gif');
+  assert(await p.isHidden('#progress'));
+});
+
+test('a missing local clip offers recovery without exporting the sample by mistake', async (t) => {
+  const p = await start(t);
+  await p.goto(url + '#custom');
+  await p.reload();
+  assert(await p.isVisible('#missing-clip'));
+  assert.equal(await p.locator('#picture pre').count(), 0);
+  for (const id of ['action', 'downloadjson', 'copy', 'code', 'zip', 'agent'])
+    assert(await p.isDisabled('#' + id));
+  await p.click('#drift');
+  assert.equal(await p.textContent('#info'), '72 frames');
+  assert(await p.isEnabled('#action'));
+  await p.goBack();
+  const chooser = p.waitForEvent('filechooser');
+  await p.click('#restore-clip');
+  await (await chooser).setFiles('tests/alpha.gif');
+  await p.waitForSelector('#custom');
+  assert(await p.isHidden('#missing-clip'));
+  assert.equal(await p.textContent('#info'), '4 frames');
+  assert(await p.isEnabled('#downloadjson'));
+});
+
+test('ink preserves the paused grid and preview matches the standalone HTML on both stocks', async (t) => {
+  const p = await start(t);
+  await p.click('#theme');
+  await p.click('#media');
+  const pre = p.locator('#picture pre');
+  const startFrame = await pre.textContent();
+  await p.click('#toggle');
+  await p.waitForFunction(
+    (frame) => document.querySelector('#picture pre').textContent !== frame,
+    startFrame,
+  );
+  await p.click('#toggle');
+  const paused = await pre.textContent();
+  assert.notEqual(paused, startFrame);
+  const saved = await p.context().newPage();
+  for (const [ink, color, stock, bg] of [
+    ['Cobalt', 'rgb(23, 72, 177)', 'white', 'rgb(255, 255, 255)'],
+    ['White', 'rgb(255, 255, 255)', 'black', 'rgb(0, 0, 0)'],
+    ['Vermilion', 'rgb(219, 58, 36)', 'white', 'rgb(255, 255, 255)'],
+  ]) {
+    await p.getByRole('button', { name: ink, exact: true }).click();
+    assert.equal(await pre.evaluate((el) => getComputedStyle(el).color), color);
+    assert.equal(await p.textContent('#advice'), `HTML: ${stock}`);
+    await saved.setContent((await getFile(p, '#action')).toString());
+    await p.click('#preview');
+    for (const el of [saved.locator('main > div > div'), p.locator('#output-stage > div')]) {
+      assert.equal(await el.evaluate((node) => getComputedStyle(node).backgroundColor), bg);
+      assert.equal(await el.locator('pre').textContent(), startFrame);
+    }
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('#output-stage pre', { state: 'detached' });
+    assert.equal(await pre.textContent(), paused);
+    assert.equal(await p.textContent('#playLabel'), 'Play');
+  }
+});
+
+test('font search preserves non-Latin letters, accents and punctuation-only queries', async (t) => {
+  const p = await start(t);
+  const buffer = readFileSync('docs/pica-press.flf');
+  await p.setInputFiles(
+    '#font-file',
+    ['東京', 'Café', '!!!'].map((name) => ({
+      name: name + '.flf',
+      mimeType: 'text/plain',
+      buffer,
+    })),
+  );
+  await p.waitForSelector('#font-local');
+  await p.click('#browse');
+  for (const [query, count] of [
+    ['東京', 1],
+    ['東京駅', 0],
+    ['CAFE\u0301', 1],
+    ['!!!', 1],
+    ['???', 0],
+    ['Big Money', 1],
+    ['', 67],
+  ]) {
+    await p.fill('#font-search', query);
+    assert.equal(await p.locator('#specimens button:visible').count(), count, query);
   }
 });

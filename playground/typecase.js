@@ -224,15 +224,19 @@ export function mountTypecase(onChoose) {
       }),
     );
   }
-  const normalize = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const folded = (s) => s.normalize('NFKC').toLowerCase().normalize('NFC');
+  const normalize = (s) => folded(s).replace(/[^\p{L}\p{M}\p{N}]/gu, '');
   function filter() {
-    const query = normalize(search.value);
+    const term = search.value.trim();
+    const query = normalize(term);
     results = [];
     for (const button of grid.children) {
       const { id } = button.dataset,
         face = typefaces[id];
-      button.hidden =
-        (style.value && face.style !== style.value) || !normalize(face.name).includes(query);
+      const matches = query
+        ? normalize(face.name).includes(query)
+        : folded(face.name).includes(folded(term));
+      button.hidden = (style.value && face.style !== style.value) || !matches;
       button.setAttribute('aria-pressed', String(id === current));
       button.tabIndex = -1;
       if (!button.hidden) results.push(button);
@@ -251,10 +255,10 @@ export function mountTypecase(onChoose) {
   function open() {
     if (book.open) return;
     search.placeholder = innerWidth < 380 ? 'Search' : 'Search typefaces';
-    const name = $('name').value.trim();
-    const text = /^[ -~]+$/.test(name) ? name : 'Asciility';
+    const fallback = $('name').getAttribute('aria-invalid') === 'true';
+    const text = fallback ? 'Asciility' : $('name').value.trim();
     populate(text);
-    $('sample-note').textContent = `Proof: ${text}`;
+    $('sample-note').textContent = `${fallback ? 'Sample' : 'Proof'}: ${text}`;
     reset();
     $('type-notice').hidden = true;
     $('font-notice').hidden = true;
@@ -282,6 +286,7 @@ export function mountTypecase(onChoose) {
   search.oninput = filter;
   style.onchange = filter;
   search.onkeydown = (e) => {
+    if (e.isComposing) return;
     if (e.key === 'ArrowDown' || e.key === 'Enter') {
       e.preventDefault();
       if (e.key === 'Enter') {

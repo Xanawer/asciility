@@ -75,7 +75,9 @@ export async function convertMedia(file: Blob, options: ConvertOptions = {}): Pr
       preferAnimation: true,
     });
     try {
-      await decoder.tracks.ready;
+      // A malformed GIF can reject both promises. Observe both immediately so
+      // callers receive one import error, not a separate unhandled rejection.
+      await Promise.all([decoder.tracks.ready, decoder.completed]);
       const count = decoder.tracks.selectedTrack?.frameCount ?? 0;
       checkLimits(count, 1);
       for (let i = 0; i < count; i++) {

@@ -1,3 +1,4 @@
+import { mountScene } from 'asciility/embed';
 // The sheet and its registration marks are editor furniture, never part of an export.
 const sheet = document.getElementById('canvas');
 const ruler = document.getElementById('ruler');
@@ -42,7 +43,49 @@ export function proofStock(ink) {
   return stock;
 }
 
+// Use the same renderer and options as a downloaded HTML file, independent of
+// the editor theme. Destroy the preview on close, leaving the proof untouched.
+const dialog = document.getElementById('output-preview');
+let preview;
+export function previewHtml(options) {
+  preview = mountScene(document.getElementById('output-stage'), options);
+  dialog.showModal();
+}
+document.getElementById('output-close').onclick = () => dialog.close();
+dialog.onclose = () => {
+  preview?.destroy();
+  preview = null;
+};
+
 let grid;
+const zoom = document.getElementById('zoom');
+function inspect(enabled) {
+  picture.classList.toggle('full-size', enabled);
+  zoom.setAttribute('aria-pressed', String(enabled));
+  zoom.textContent = enabled ? 'Fit' : 'Full size';
+  ruler.hidden = enabled || !grid;
+  if (enabled) {
+    picture.tabIndex = 0;
+    picture.setAttribute('aria-label', 'Full-size wordmark. Scroll to inspect the lettering.');
+    picture.setAttribute('role', 'region');
+    picture.style.setProperty('--actual-width', `${grid.columns * 6}px`);
+    picture.style.setProperty('--actual-height', `${grid.lines * 11}px`);
+    picture.focus({ preventScroll: true });
+  } else {
+    picture.removeAttribute('aria-label');
+    picture.removeAttribute('role');
+    picture.removeAttribute('tabindex');
+    picture.scrollLeft = picture.scrollTop = 0;
+  }
+}
+zoom.onclick = () => inspect(!picture.classList.contains('full-size'));
+picture.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && picture.classList.contains('full-size')) {
+    event.stopPropagation();
+    inspect(false);
+    zoom.focus();
+  }
+});
 function measure() {
   if (!grid) return;
   const { columns, lines } = grid;
@@ -53,6 +96,8 @@ function measure() {
     Math.min(box.width, (box.height * (columns * 6)) / (lines * 11));
   ruler.style.width = `${width}px`;
   const pitch = width / columns;
+  zoom.hidden = !picture.querySelector('svg') || pitch >= 6;
+  if (zoom.hidden && picture.classList.contains('full-size')) inspect(false);
   const stride = [1, 2, 5, 10, 20, 50, 100].find((n) => pitch * n >= 4) ?? 100;
   const step = stride * (pitch * stride >= 10 ? 5 : 10);
   const ticks = document.createDocumentFragment();
@@ -72,6 +117,7 @@ const observer = new ResizeObserver(measure);
 observer.observe(picture);
 export function setGrid(columns, lines) {
   grid = columns ? { columns, lines } : null;
-  ruler.hidden = !grid;
+  zoom.hidden = true;
+  inspect(false);
   if (grid) measure();
 }

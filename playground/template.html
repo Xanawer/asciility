@@ -78,32 +78,51 @@
           <div id="canvas">
             <div class="registration" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
             <div id="picture"></div>
+            <div id="missing-clip" hidden>
+              <strong>This clip isn’t here.</strong>
+              <p>Imported files last only until reload. Import the clip again or choose Drift.</p>
+              <button id="restore-clip">Import clip again</button>
+            </div>
             <div id="ruler" aria-hidden="true"></div>
             <div class="control-strip" aria-hidden="true">
               <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
             </div>
           </div>
           <figcaption>
-            <div><span id="info"></span><span id="readout" hidden></span></div>
-            <span id="advice">Transparent SVG</span>
-            <button id="toggle" hidden>
-              <svg viewBox="0 0 18 18" aria-hidden="true"><path id="playIcon" /></svg
-              ><span id="playLabel">Pause</span>
-            </button>
+            <div class="measurements">
+              <span id="info"></span><span id="readout" hidden></span>
+              <button id="zoom" aria-controls="picture" aria-pressed="false" hidden>
+                Full size
+              </button>
+            </div>
+            <div class="proof-actions">
+              <span id="advice">Transparent SVG</span>
+              <button id="preview" hidden aria-haspopup="dialog" aria-controls="output-preview">
+                Preview HTML
+              </button>
+              <button id="toggle" hidden>
+                <svg viewBox="0 0 18 18" aria-hidden="true"><path id="playIcon" /></svg
+                ><span id="playLabel">Pause</span>
+              </button>
+            </div>
           </figcaption>
         </figure>
       </section>
       <section id="panel" aria-label="Artwork settings">
         <div id="textfield">
-          <label for="name">Text</label>
+          <div class="text-heading">
+            <label for="name">Text</label> <span id="rule">Printable ASCII</span
+            ><span id="count"></span>
+          </div>
           <input
             id="name"
-            maxlength="36"
+            aria-describedby="rule count text-error"
             value="Asciility"
             autocomplete="off"
             spellcheck="false"
             placeholder="Name or short phrase"
           />
+          <p id="text-error" role="status"></p>
         </div>
         <fieldset id="fontfield" aria-labelledby="fontlabel">
           <legend>
@@ -147,11 +166,13 @@
             </div>
           </fieldset>
           <input type="file" id="file" hidden accept="image/gif,video/*" />
+          <p id="clipname" hidden></p>
+          <p id="lifetime" hidden>Download before reloading. This clip stays in this tab only.</p>
+          <p id="progress" role="status" hidden></p>
           <p id="uploadnote">
             GIF, MP4 or WebM. Up to 12 seconds, 240 frames and 100 MiB. Conversion stays in this
             browser.
           </p>
-          <p id="progress" role="status" hidden></p>
         </div>
         <label id="densityfield" hidden
           >Detail<select id="density">
@@ -225,6 +246,16 @@
         spellcheck="false"
         wrap="off"
       ></textarea>
+      <details id="frame-data" hidden>
+        <summary id="frame-summary"></summary>
+        <textarea
+          readonly
+          id="frame-json"
+          spellcheck="false"
+          aria-label="Frame data"
+          wrap="soft"
+        ></textarea>
+      </details>
       <div id="files">
         <span>Includes the example, source and setup steps.</span
         ><button id="zip">Download ZIP</button>
@@ -240,6 +271,15 @@
         ></textarea>
       </label>
     </section>
+    <dialog id="output-preview" aria-labelledby="output-heading">
+      <div class="section-head">
+        <h2 id="output-heading">HTML preview</h2>
+        <button id="output-close" aria-label="Close preview">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19" /></svg>
+        </button>
+      </div>
+      <div id="output-stage"></div>
+    </dialog>
     <dialog id="typecase" aria-labelledby="type-title">
       <div class="type-head">
         <h2 id="type-title">Type specimens</h2>
