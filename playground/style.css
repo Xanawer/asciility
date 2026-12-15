@@ -1047,9 +1047,7 @@ textarea[wrap='soft'] {
   line-height: 24px;
 }
 #browse {
-  float: right;
   min-height: 34px;
-  margin: -5px 0;
   padding: 0;
   border: 0;
   gap: 6px;
@@ -1315,5 +1313,115 @@ body:has(#typecase[open]) {
   }
   #quick-fonts .sample {
     width: 65px;
+  }
+}
+/* Local type is temporary. Keep imports alongside the built-in specimen book. */
+.type-actions,
+#font-local {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+.type-actions {
+  float: right;
+  margin: -5px 0;
+}
+#add-font,
+#remove-font,
+#browse-import {
+  background: none;
+  color: var(--note);
+  border: 0;
+  min-height: 34px;
+  padding: 0;
+  font-size: 14px;
+  gap: 5px;
+}
+#add-font svg {
+  width: 16px;
+  height: 16px;
+}
+#add-font:hover,
+#remove-font:hover,
+#browse-import:hover {
+  color: var(--red);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#font-local {
+  justify-content: space-between;
+  color: var(--note);
+  font-size: 13px;
+  gap: 8px;
+}
+#remove-font {
+  font-size: 13px;
+}
+.face-name,
+#specimens button span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#font-notice,
+#type-notice {
+  font-size: 14px;
+  color: var(--red);
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+#font-notice {
+  margin-top: 8px;
+}
+#type-notice {
+  padding: 0 var(--pad) 12px;
+  max-height: 18dvh;
+  overflow: auto;
+  flex-shrink: 0;
+}
+#browse-import {
+  color: var(--red);
+  flex-shrink: 0;
+  min-height: 40px;
+}
+#sample-note {
+  margin-right: auto;
+}
+#font-drop {
+  position: fixed;
+  z-index: 10;
+  inset: 10px;
+  border: 2px dashed var(--red);
+  outline: 10px solid var(--face);
+  background: var(--face);
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  color: var(--red);
+  font-size: clamp(18px, 3vw, 32px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+#typecase #font-drop {
+  position: absolute;
+}
+@media (max-width: 850px) {
+  .type-actions {
+    gap: 10px;
+  }
+  #browse,
+  #add-font {
+    font-size: 13px;
+  }
+}
+@media (max-width: 620px) {
+  #typecase .type-foot {
+    min-height: 46px;
+  }
+}
+@media (max-width: 380px), (min-width: 560px) and (max-width: 680px) {
+  #add-font svg {
+    display: none;
   }
 }

@@ -18,6 +18,8 @@ export function handoff(design, react, external) {
     instructions += asset
       ? ` Keep ${asset} beside ${file}. Enable JSON imports.`
       : ' All frame data is included.';
+  if (options.font?.source === 'figlet')
+    instructions += ' The lettering is fixed artwork. The font file stays on your device.';
   if (word) instructions += ` Use a ${stock === 'white' ? 'light' : 'dark'} background.`;
   const pkg = `Check for asciility@${__VERSION__} or a compatible version first. If needed, use the project’s package manager and this versioned archive. Keep its lockfile.\n\n${install}`;
   const verify = `Check at 320px and desktop widths for clipping, contrast and horizontal scroll.${word ? '' : ' Check pause and resume, a still initial frame with reduced motion, and ' + (options.interactive ? 'the pointer effect.' : 'that pointer movement leaves the animation alone.')} Run the project build and tell me what you verified.`;

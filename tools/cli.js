@@ -1,16 +1,17 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util';
-import { writeFile, readFile } from 'node:fs/promises';
+import { writeFile, readFile, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { extname } from 'node:path';
 import { preset, presets } from './presets.js';
 import { renderText, toSvg } from './lettering.js';
 import { fonts, typefaces } from './typefaces.js';
 import { component, documentHtml } from './exports.js';
+import { parseFiglet, maxFontBytes } from './figlet.js';
 import { parseClip } from './clip.js';
 const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 const help = `Asciility ${pkg.version} — no install in the destination project needed for SVG or HTML
-  asciility text "James Lim" [--font id] [--color '#123456'] [-o name.svg]
+  asciility text "James Lim" [--font id | --font-file path.flf] [--color '#123456'] [-o name.svg]
   asciility text "Hi" --raw
   asciility preset torus [--interactive] [--columns 78] [-o ring.html]
   asciility add waves [-o AsciiArtwork.tsx]   Print or write a React component (needs asciility)
@@ -59,6 +60,7 @@ async function main() {
       help: { type: 'boolean', short: 'h' },
       version: { type: 'boolean' },
       font: { type: 'string' },
+      'font-file': { type: 'string' },
       color: { type: 'string' },
       columns: { type: 'string' },
       output: { type: 'string', short: 'o' },
@@ -67,6 +69,8 @@ async function main() {
       interactive: { type: 'boolean' },
     },
   });
+  if (v['font-file'] !== undefined && (command !== 'text' || v.font !== undefined))
+    throw new Error('Use --font-file with text instead of --font.');
   if (v.version) return console.log(pkg.version);
   if (v.help || !command) return console.log(help);
   if (command === 'fonts')
@@ -93,10 +97,19 @@ async function main() {
   let result;
   if (command === 'text') {
     if (!input.trim()) throw new Error('Provide a non-empty name or phrase.');
-    const id = v.font ?? 'big-money';
-    if (!Object.hasOwn(typefaces, id))
-      throw new Error(`Unknown font: ${id}. Run asciility fonts to see available IDs.`);
-    const font = typefaces[id];
+    let font;
+    if (v['font-file'] !== undefined) {
+      const file = v['font-file'];
+      const info = await stat(file);
+      if (!info.isFile() || info.size > maxFontBytes)
+        throw new Error('Use a .flf file up to 2 MiB.');
+      font = parseFiglet(await readFile(file, 'utf8'));
+    } else {
+      const id = v.font ?? 'big-money';
+      if (!Object.hasOwn(typefaces, id))
+        throw new Error(`Unknown font: ${id}. Run asciility fonts to see available IDs.`);
+      font = typefaces[id];
+    }
     result = v.raw ? renderText(input, font) : toSvg({ text: input, font, color: v.color });
   } else if (command === 'convert') {
     if (!['.gif', '.mp4', '.webm', '.mov'].includes(extname(input).toLowerCase()))

@@ -14,6 +14,7 @@
 | --- | --- |
 | Put my name in ASCII on a page | [Type a wordmark](https://xanawer.github.io/asciility/#word) and download the SVG. No script or webfont. |
 | Compare typefaces | [Open the specimen book](https://xanawer.github.io/asciility/#fonts). Search 64 faces by name or narrow them down by style. |
+| Use my own FIGlet font | [Import a .flf file](#import-a-figlet-font) or [download Pica Press](https://xanawer.github.io/asciility/pica-press.flf) to try it. |
 | Embed an interactive animation | [Try the ring](https://xanawer.github.io/asciility/#torus), choose from ten presets, then **Copy HTML** or **Download HTML**. The player is included. |
 | Convert a GIF or video | [Try Drift](https://xanawer.github.io/asciility/#drift) (72 frames in 4 seconds) or choose **Import clip**. Conversion happens in your browser. |
 | Use React or JavaScript | Choose **View code**. Copy the install command and the example. Clip snippets include their frames. |
@@ -61,7 +62,7 @@ To play Pica on your own site, use [pica.json](https://xanawer.github.io/asciili
 This ESM alpha installs directly from GitHub Pages, not the npm registry:
 
 ```sh
-npm install https://xanawer.github.io/asciility/asciility-0.1.0-alpha.3.tgz
+npm install https://xanawer.github.io/asciility/asciility-0.1.0-alpha.4.tgz
 ```
 
 The package includes TypeScript declarations. React and the converter are optional peers. A plain JavaScript site needs neither.
@@ -82,7 +83,7 @@ npx asciility add waves -o AsciiArtwork.tsx
 `add` generates React source. Import the component where you want it. For a one-off SVG without adding anything to your dependencies:
 
 ```sh
-npm exec --package=https://xanawer.github.io/asciility/asciility-0.1.0-alpha.3.tgz -- asciility text "Hi" -o hi.svg
+npm exec --package=https://xanawer.github.io/asciility/asciility-0.1.0-alpha.4.tgz -- asciility text "Hi" -o hi.svg
 ```
 
 For local conversion, install Playwright alongside Asciility and use a short clip. The CLI runs Chromium with network requests blocked. `embed` packages the JSON and player into a single HTML file.
@@ -197,7 +198,7 @@ The poster appears in the initial HTML. Visitors who prefer reduced motion won't
 
 ## Static ASCII lettering
 
-Type a name in [Print Shop](https://xanawer.github.io/asciility/#word) and choose **Browse all 64**. Each specimen shows the same text and its dimensions in columns and rows. Search by name, or filter by Classic, Compact, Block, Slanted, Depth, Script, Framed or Playful. Arrow keys move between specimens. Enter selects a face and Escape cancels.
+Type a name in [Print Shop](https://xanawer.github.io/asciility/#word) and choose **Browse 64**. Each specimen shows the same text and its dimensions in columns and rows. Search by name, or filter by Classic, Compact, Block, Slanted, Depth, Script, Framed or Playful. Arrow keys move between specimens. Enter selects a face and Escape cancels.
 
 Use `text` for one line of printable ASCII (up to 256 characters). The three built-in names are `big-money` (Big Money-nw), `standard` and `small`. The default is `big-money`. For any other face, import it by ID and pass the object as `font`:
 
@@ -243,6 +244,32 @@ export function Greeting() {
 `art` accepts a multiline string or a list of rows. Use `String.raw` for backslashes. Leading spaces and blank rows count, tabs expand to four spaces, and trailing spaces don't affect the grid. Use single-cell ASCII characters.
 
 The SVG fills its container and reserves its aspect ratio in the initial HTML. Each row starts at the same column even under `text-align: right`. Generated text is bold and uses the input as its accessible name. Existing drawings inherit font weight and are decorative unless you supply `label`. Use `label=""` to hide a redundant graphic from screen readers. `asciility/text` works in React Server Components without the animation player. `asciility/react` also exports `AsciiText`.
+
+### Import a FIGlet font
+
+On the [Wordmark tab](https://xanawer.github.io/asciility/#word), choose **Import .flf** or drop files on the page. Print Shop applies the first font. Open **Browse** and filter by **Imported** to compare the others. Select an imported font and choose **Remove font** to forget it. Reloading clears all imports.
+
+Try [Pica Press](https://xanawer.github.io/asciility/pica-press.flf), a seven-row sample drawn for Print Shop. The editor reads up to 12 uncompressed files at a time, each up to 2 MiB. It never uploads them. SVG, HTML, code and ZIP exports carry the finished drawing, not the source font. Check the font's terms before sharing your work.
+
+To make an SVG from a local file, run:
+
+```sh
+npx asciility text "James Lim" --font-file ./pica-press.flf -o name.svg
+```
+
+To change the text at runtime, pass the file contents to `parseFiglet` once. Use the returned face with `renderText`, `toSvg` or `<AsciiText>`. In a browser, `file` is a `File` from a file input:
+
+```js
+import { parseFiglet } from 'asciility/figlet';
+import { toSvg } from 'asciility/lettering';
+
+export async function wordmark(file, text) {
+  const font = parseFiglet(await file.text(), file.name);
+  return toSvg({ text, font });
+}
+```
+
+The reader uses the 95 printable ASCII entries in full-width layout, without FIGlet smushing or extra Unicode mappings. Use single-cell artwork up to 128 columns by 64 rows per character. Blank entries fall back to the opposite case, then the literal character.
 
 ## Convert a GIF or video
 
@@ -366,7 +393,7 @@ npm pack            # build the installable tarball
 To test a local build in another app, copy the `.tgz` into the app's directory and run:
 
 ```sh
-npm install ./asciility-0.1.0-alpha.3.tgz
+npm install ./asciility-0.1.0-alpha.4.tgz
 ```
 
 `npm run pages` builds the public playground, HTML player, sample clip and package archive in `site/`. The offline playground uses the same public imports. Its embedded clip and converter are not part of the player bundle.

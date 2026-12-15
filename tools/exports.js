@@ -1,5 +1,5 @@
 import standalone from './standalone.js';
-import { layout, toSvg } from './lettering.js';
+import { layout, renderText, toSvg } from './lettering.js';
 
 // A frame or label may contain delimiters such as </script>. Keep it data.
 function js(value) {
@@ -32,6 +32,16 @@ function fontCode(font) {
       };
 }
 export function component(scene, asset) {
+  if (scene.font?.source === 'figlet') {
+    // Only export the final drawing. Imported faces are private to the editor.
+    const art = renderText(scene.text, scene.font);
+    return `import { AsciiText } from 'asciility/text';
+
+const art = ${js(art)};
+export default function Wordmark() {
+  return <AsciiText art={art} label={${js(scene.text)}} color={${js(scene.color)}} style={{ fontWeight: 'bold' }} />;
+}`;
+  }
   if ('text' in scene) {
     const { load, value } = fontCode(scene.font);
     return `import { AsciiText } from 'asciility/text';
@@ -55,6 +65,13 @@ export default function AsciiArtwork() {
 }`;
 }
 export function javascript(scene, asset) {
+  if (scene.font?.source === 'figlet') {
+    const art = renderText(scene.text, scene.font);
+    return `import { toSvg } from 'asciility/lettering';
+
+const svg = toSvg(${js({ art, label: scene.text, color: scene.color })});
+document.body.insertAdjacentHTML('beforeend', svg);`;
+  }
   if ('text' in scene) {
     const { load, value } = fontCode(scene.font);
     return `import { toSvg } from 'asciility/lettering';

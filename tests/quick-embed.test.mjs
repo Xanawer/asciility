@@ -531,3 +531,107 @@ test('extra face travels with SVG, agent prompt, ZIP and runnable snippets witho
     assert(!inputs.some((f) => f.endsWith('/typefaces.js') || f.endsWith('/fonts/cards.js')));
   }
 });
+
+test('imported fonts are selectable, searchable, removable and temporary', async (t) => {
+  const p = await start(t);
+  const file = 'docs/pica-press.flf';
+  await p.click('#browse');
+  const picker = p.waitForEvent('filechooser');
+  await p.click('#browse-import');
+  await (await picker).setFiles([file, 'node_modules/figlet/fonts/ANSI Shadow.flf']);
+  await p.waitForSelector('#font-local');
+  assert.equal(await p.textContent('#browse-label'), 'Browse 66');
+  const before = await p.textContent('#picture');
+  await p.click('#browse');
+  await p.selectOption('#font-style', 'Imported');
+  assert.equal(await p.locator('#specimens button:visible').count(), 2);
+  await p.fill('#font-search', 'ansi');
+  await p.press('#font-search', 'Enter');
+  assert.match(await p.textContent('#picture'), /█/);
+  await p.click('#ring');
+  await p.click('#word');
+  assert.match(await p.textContent('#picture'), /█/);
+  await p.click('#remove-font');
+  assert.equal(await p.textContent('#picture'), before);
+  await p.click('#remove-font');
+  assert(await p.isHidden('#font-local'));
+  await p.setInputFiles('#font-file', file);
+  await p.waitForSelector('#font-local');
+  await p.reload();
+  assert(await p.isHidden('#font-local'));
+  assert.equal(await p.textContent('#browse-label'), 'Browse 64');
+});
+
+test('a malformed batch keeps the last proof, and identical filenames cannot replace a bundled font', async (t) => {
+  const p = await start(t);
+  const original = await getFile(p, '#action');
+  const good = {
+    name: 'Slant.flf',
+    mimeType: 'text/plain',
+    buffer: readFileSync('docs/pica-press.flf'),
+  };
+  await p.setInputFiles('#font-file', [
+    good,
+    { ...good, name: 'broken.flf', buffer: Buffer.from('bad') },
+  ]);
+  await p.waitForSelector('#font-notice');
+  assert.match(await p.textContent('#font-notice'), /broken.flf.*header/);
+  assert.deepEqual(await getFile(p, '#action'), original);
+  assert.equal(await p.textContent('#browse-label'), 'Browse 64');
+  await p.setInputFiles('#font-file', [good, good]);
+  await p.waitForSelector('#font-local');
+  await p.click('#browse');
+  await p.fill('#font-search', 'slant');
+  assert.equal(await p.locator('#specimens button:visible[data-id^="local-"]').count(), 2);
+  assert(await p.isVisible('[data-id=slant]'));
+  await p.setInputFiles('#font-file', { ...good, name: 'bad.ttf' });
+  await p.waitForSelector('#type-notice');
+  assert.match(await p.textContent('#type-notice'), /\.flf/);
+  await p.setInputFiles('#font-file', { ...good, buffer: Buffer.alloc(2 * 1024 * 1024 + 1) });
+  await p.waitForFunction(() =>
+    document.querySelector('#type-notice').textContent.includes('2 MiB'),
+  );
+  assert.equal(await p.textContent('#browse-label'), 'Browse 66');
+});
+
+test('drop a local file and carry only the drawing into code, SVG, handoff and ZIP', async (t) => {
+  const p = await start(t);
+  const source = readFileSync('docs/pica-press.flf', 'utf8').replace(
+    'Five-column letterforms',
+    'PRIVATE FONT COMMENT',
+  );
+  const { parseFiglet } = await import('asciility/figlet');
+  const text = 'A & B';
+  await p.fill('#name', text);
+  const expected = toSvg({ text, font: parseFiglet(source), color: '#db3a24' });
+  await p.evaluate((source) => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File([source], 'Private.FLF', { type: 'text/plain' }));
+    for (const type of ['dragover', 'drop'])
+      document
+        .querySelector('#canvas')
+        .dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }));
+  }, source);
+  await p.waitForSelector('#font-local');
+  assert(await p.isHidden('#font-drop'));
+  assert.equal((await getFile(p, '#action')).toString(), expected);
+  await p.click('#agent');
+  const agent = await p.inputValue('#task');
+  assert(agent.includes(expected));
+  await p.click('#code');
+  for (const react of [true, false]) {
+    await p.click(react ? '#react' : '#vanilla');
+    const snippet = await p.inputValue('#task');
+    assert.match(snippet, /art/);
+    assert.doesNotMatch(snippet, /asciility\/fonts/);
+    await runCode(p, snippet, react);
+    const files = unzipSync(await getFile(p, '#zip'));
+    assert.equal(strFromU8(files['a-b.svg']), expected);
+    assert.equal(strFromU8(files[react ? 'Wordmark.tsx' : 'artwork.js']), snippet);
+    assert.equal(strFromU8(files['AGENT.txt']), agent);
+    assert.doesNotMatch(
+      JSON.stringify(Object.entries(files).map(([k, f]) => [k, strFromU8(f)])),
+      /Private\.FLF|PRIVATE FONT COMMENT|flf2a|glyphs/,
+    );
+  }
+});

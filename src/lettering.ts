@@ -8,6 +8,7 @@ export interface Typeface {
   readonly id: string;
   readonly name: string;
   readonly style: string;
+  readonly rightToLeft?: boolean;
   readonly glyphs: readonly (readonly string[])[];
 }
 export type Font = FontName | Typeface;
@@ -23,6 +24,7 @@ export function renderText(text: string, font: Font = 'big-money'): string {
   if (text.length > 256) throw new RangeError('Use up to 256 characters.');
   const face = typeof font === 'string' ? glyphs[font] : font.glyphs;
   const letters = Array.from(text, (c) => face[c.charCodeAt(0) - 32]!);
+  if (typeof font !== 'string' && font.rightToLeft) letters.reverse();
   return face[0]!
     .map((_, row) =>
       letters

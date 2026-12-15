@@ -41,6 +41,7 @@ if (pages) {
   await mkdir(output, { recursive: true });
   await copyFile('dist/ascii-player.js', 'site/ascii-player.js');
   await copyFile('playground/drift.json', 'site/drift.json');
+  await copyFile('docs/pica-press.flf', 'site/pica-press.flf');
   await writeFile('site/pica.json', JSON.stringify(picaClip()));
   await writeFile('site/.nojekyll', '');
   await copyFile('llms.txt', 'site/llms.txt');

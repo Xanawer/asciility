@@ -108,14 +108,30 @@
         <fieldset id="fontfield" aria-labelledby="fontlabel">
           <legend>
             <span id="fontlabel">Typeface</span>
-            <button id="browse" aria-haspopup="dialog" aria-controls="typecase">
-              <svg aria-hidden="true" viewBox="0 0 20 20">
-                <path d="M2 3h16v14H2zM2 10h16M7.3 3v14M12.7 3v14" />
-              </svg>
-              <span id="browse-label">Browse all</span>
-            </button>
+            <span class="type-actions">
+              <button
+                id="add-font"
+                title="Import a FIGlet font (.flf)"
+                aria-label="Import .flf font"
+              >
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M10 13V2m-4 4 4-4 4 4M3 12v5h14v-5" /></svg
+                >Import .flf
+              </button>
+              <button id="browse" aria-haspopup="dialog" aria-controls="typecase">
+                <svg aria-hidden="true" viewBox="0 0 20 20">
+                  <path d="M2 3h16v14H2zM2 10h16M7.3 3v14M12.7 3v14" />
+                </svg>
+                <span id="browse-label">Browse all</span>
+              </button>
+            </span>
           </legend>
           <div id="quick-fonts"></div>
+          <div id="font-local" hidden>
+            <span>Available until reload</span><button id="remove-font">Remove font</button>
+          </div>
+          <input type="file" id="font-file" hidden accept=".flf" multiple />
+          <p id="font-notice" role="status" hidden></p>
         </fieldset>
         <label id="presetbar" hidden>Preset<select id="preset"></select></label>
         <div id="clipbar" hidden>
@@ -251,6 +267,7 @@
         </select>
         <span id="font-count" role="status"></span>
       </div>
+      <p id="type-notice" role="status" hidden></p>
       <div class="type-pages">
         <div id="specimens" role="group" aria-label="Choose a typeface"></div>
         <p id="no-fonts" hidden>
@@ -258,9 +275,12 @@
         </p>
       </div>
       <div class="type-foot">
-        <span id="sample-note"></span><span>Choose a face to use it</span>
+        <span id="sample-note"></span>
+        <span class="font-drop-hint">Drop a FIGlet file here or</span>
+        <button id="browse-import">Import .flf</button>
       </div>
     </dialog>
+    <div id="font-drop" hidden aria-hidden="true">Drop .flf files to try them</div>
     <footer>
       <span>Files stay in your browser</span>
       <button type="button" id="pica-toggle" aria-controls="pica">Hide Pica</button>
