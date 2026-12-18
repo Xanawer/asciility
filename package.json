@@ -1,6 +1,6 @@
 {
   "name": "asciility",
-  "version": "0.1.0-alpha.5",
+  "version": "0.1.0-alpha.6",
   "description": "Generate responsive ASCII lettering and embed interactive animations, video clips and GIFs.",
   "repository": {
     "type": "git",

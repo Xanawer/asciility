@@ -62,7 +62,7 @@ To play Pica on your own site, use [pica.json](https://xanawer.github.io/asciili
 This ESM alpha installs directly from GitHub Pages, not the npm registry:
 
 ```sh
-npm install https://xanawer.github.io/asciility/asciility-0.1.0-alpha.5.tgz
+npm install https://xanawer.github.io/asciility/asciility-0.1.0-alpha.6.tgz
 ```
 
 The package includes TypeScript declarations. React and the converter are optional peers. A plain JavaScript site needs neither.
@@ -83,7 +83,7 @@ npx asciility add waves -o AsciiArtwork.tsx
 `add` generates React source. Import the component where you want it. For a one-off SVG without adding anything to your dependencies:
 
 ```sh
-npm exec --package=https://xanawer.github.io/asciility/asciility-0.1.0-alpha.5.tgz -- asciility text "Hi" -o hi.svg
+npm exec --package=https://xanawer.github.io/asciility/asciility-0.1.0-alpha.6.tgz -- asciility text "Hi" -o hi.svg
 ```
 
 For local conversion, install Playwright alongside Asciility and use a short clip. The CLI runs Chromium with network requests blocked. `embed` packages the JSON and player into a single HTML file.
@@ -393,7 +393,7 @@ npm pack            # build the installable tarball
 To test a local build in another app, copy the `.tgz` into the app's directory and run:
 
 ```sh
-npm install ./asciility-0.1.0-alpha.5.tgz
+npm install ./asciility-0.1.0-alpha.6.tgz
 ```
 
 `npm run pages` builds the public playground, HTML player, sample clip and package archive in `site/`. The offline playground uses the same public imports. Its embedded clip and converter are not part of the player bundle.
