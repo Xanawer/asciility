@@ -91,8 +91,13 @@ export function attach(
     stage.style.aspectRatio = surfaceStyle(grid).aspectRatio;
     Object.assign(pre.style, textStyle(grid));
   };
+  let lastText = pre.textContent ?? '';
   function paint(text: string) {
-    if (pre.textContent !== text) pre.textContent = text;
+    if (lastText === text) return;
+    lastText = text;
+    if (pre.childNodes.length === 1 && pre.firstChild?.nodeType === 3)
+      pre.firstChild.nodeValue = text;
+    else pre.textContent = text;
   }
   function showPoster() {
     if (poster) {

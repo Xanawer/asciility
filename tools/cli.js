@@ -5,8 +5,6 @@ import { fileURLToPath } from 'node:url';
 import { extname } from 'node:path';
 import { preset, presets } from './presets.js';
 import { renderText, toSvg } from './lettering.js';
-import { fonts, typefaces } from './typefaces.js';
-import { component, documentHtml } from './exports.js';
 import { parseFiglet, maxFontBytes } from './figlet.js';
 import { parseClip } from './clip.js';
 const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
@@ -73,18 +71,19 @@ async function main() {
     throw new Error('Use --font-file with text instead of --font.');
   if (v.version) return console.log(pkg.version);
   if (v.help || !command) return console.log(help);
-  if (command === 'fonts')
+  if (command === 'fonts') {
+    const { typefaces } = await import('./typefaces.js');
     return console.log(
       Object.values(typefaces)
         .map(({ id, name, style }) => `${id}\t${name}\t${style}`)
         .join('\n'),
     );
-  if (command === 'list')
-    return console.log(
-      v.json
-        ? JSON.stringify({ version: pkg.version, fonts, presets })
-        : Object.keys(presets).join('\n'),
-    );
+  }
+  if (command === 'list') {
+    if (!v.json) return console.log(Object.keys(presets).join('\n'));
+    const { fonts } = await import('./typefaces.js');
+    return console.log(JSON.stringify({ version: pkg.version, fonts, presets }));
+  }
   if (!['text', 'add', 'preset', 'convert', 'embed'].includes(command) || !input || extra.length)
     throw new Error(help);
   if (v.columns !== undefined && !/^[1-9]\d*$/.test(v.columns))
@@ -106,9 +105,15 @@ async function main() {
       font = parseFiglet(await readFile(file, 'utf8'));
     } else {
       const id = v.font ?? 'big-money';
-      if (!Object.hasOwn(typefaces, id))
+      if (!/^[a-z0-9-]+$/.test(id))
         throw new Error(`Unknown font: ${id}. Run asciility fonts to see available IDs.`);
-      font = typefaces[id];
+      try {
+        ({ default: font } = await import(`./fonts/${id}.js`));
+      } catch (err) {
+        if (err?.code === 'ERR_MODULE_NOT_FOUND')
+          throw new Error(`Unknown font: ${id}. Run asciility fonts to see available IDs.`);
+        throw err;
+      }
     }
     result = v.raw ? renderText(input, font) : toSvg({ text: input, font, color: v.color });
   } else if (command === 'convert') {
@@ -116,6 +121,7 @@ async function main() {
       throw new Error('Use a GIF or video file.');
     result = JSON.stringify(await convert(input, Number(v.columns ?? 112)));
   } else {
+    const { component, documentHtml } = await import('./exports.js');
     const columns = Number(v.columns ?? 78);
     const scene = { interactive: !!v.interactive, color: v.color ?? '#8aefe0' };
     if (command === 'embed') scene.clip = parseClip(JSON.parse(await readFile(input, 'utf8')));

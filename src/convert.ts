@@ -37,11 +37,24 @@ export async function convertMedia(file: Blob, options: ConvertOptions = {}): Pr
     checkLimits(total, elapsed);
     if (!w || !h || w * h > 33554432 || Math.max(w / h, h / w) > 8)
       throw new RangeError('Unsupported frame dimensions');
-    // Keep one small input and one previous grid. Never build an RGBA frame cache.
+    // Size once to the exact cell/subcell grid toAsciiGrid needs, avoiding excess
+    // getImageData readback and triggering the engine's fast tone/shape paths.
+    const rows = previous?.rows ?? Math.max(1, Math.round((columns * h) / (w * 1.5)));
     if (!previous) {
-      const scale = Math.min(1, Math.sqrt(131072 / (w * h)));
-      canvas.width = Math.max(1, Math.round(w * scale));
-      canvas.height = Math.max(1, Math.round(h * scale));
+      let targetW: number, targetH: number;
+      if (mode === 'tone') {
+        const factor = w >= columns * 2 && h >= rows * 2 ? 2 : 1;
+        targetW = Math.min(w, columns * factor);
+        targetH = Math.min(h, rows * factor);
+      } else {
+        targetW = Math.min(w, columns * 3);
+        targetH = Math.min(h, rows * 5);
+        const cap = Math.min(1, Math.sqrt(589824 / (targetW * targetH)));
+        targetW = Math.round(targetW * cap);
+        targetH = Math.round(targetH * cap);
+      }
+      canvas.width = Math.max(1, targetW);
+      canvas.height = Math.max(1, targetH);
       ctx!.imageSmoothingQuality = 'high';
     }
     ctx!.clearRect(0, 0, canvas.width, canvas.height);
@@ -50,7 +63,7 @@ export async function convertMedia(file: Blob, options: ConvertOptions = {}): Pr
     // A fixed tone curve avoids brightness pumping. Prefer the previous glyph on close matches.
     previous = toAsciiGrid(rgba, {
       columns,
-      rows: previous?.rows ?? Math.max(1, Math.round((columns * h) / (w * 1.5))),
+      rows,
       cellAspect: 1.5,
       mode,
       levels: 'none',

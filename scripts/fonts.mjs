@@ -8,7 +8,8 @@ await rm('dist/fonts', { recursive: true, force: true });
 await mkdir('dist/fonts', { recursive: true });
 const ids = new Set();
 const imports = [],
-  entries = [];
+  entries = [],
+  writes = [];
 for (const [index, face] of typefaces.entries()) {
   const { id, name } = face;
   if (!/^[a-z0-9-]+$/.test(id) || ids.has(id)) throw new Error(`Invalid font ID: ${id}`);
@@ -26,27 +27,32 @@ for (const [index, face] of typefaces.entries()) {
   });
   if (glyphs.some((g) => g.length !== glyphs[0].length)) throw new Error(`Uneven height: ${name}`);
   const notice = `// ${name}. FIGlet subset prepared by Asciility, with width and hardblank fixes. See THIRD_PARTY.md.${name === 'Filter' ? ' Original author: Aaron Nolan.' : ''}`;
-  await writeFile(
-    `dist/fonts/${id}.js`,
-    `${notice}\nexport default ${JSON.stringify({ ...face, glyphs })};\n`,
-  );
-  await writeFile(
-    `dist/fonts/${id}.d.ts`,
-    `declare const face: import('../lettering.js').Typeface;\nexport default face;\n`,
+  writes.push(
+    writeFile(
+      `dist/fonts/${id}.js`,
+      `${notice}\nexport default ${JSON.stringify({ ...face, glyphs })};\n`,
+    ),
+    writeFile(
+      `dist/fonts/${id}.d.ts`,
+      `declare const face: import('../lettering.js').Typeface;\nexport default face;\n`,
+    ),
   );
   imports.push(`import f${index} from './fonts/${id}.js';`);
   entries.push(`${JSON.stringify(id)}: f${index}`);
 }
 const core = entries.slice(0, 3).map((e) => e + '.glyphs');
-await writeFile(
-  'dist/fonts.js',
-  `${imports.slice(0, 3).join('\n')}\nexport const glyphs = {${core.join(', ')}};\n`,
+writes.push(
+  writeFile(
+    'dist/fonts.js',
+    `${imports.slice(0, 3).join('\n')}\nexport const glyphs = {${core.join(', ')}};\n`,
+  ),
+  writeFile(
+    'dist/typefaces.js',
+    `${imports.join('\n')}\nexport const typefaces = {${entries.join(', ')}};\nexport const fonts = Object.keys(typefaces);\n`,
+  ),
+  writeFile(
+    'dist/typefaces.d.ts',
+    `export type FontId = ${[...ids].map((id) => JSON.stringify(id)).join(' | ')};\nexport declare const typefaces: Readonly<Record<FontId, import('./lettering.js').Typeface>>;\nexport declare const fonts: readonly FontId[];\n`,
+  ),
 );
-await writeFile(
-  'dist/typefaces.js',
-  `${imports.join('\n')}\nexport const typefaces = {${entries.join(', ')}};\nexport const fonts = Object.keys(typefaces);\n`,
-);
-await writeFile(
-  'dist/typefaces.d.ts',
-  `export type FontId = ${[...ids].map((id) => JSON.stringify(id)).join(' | ')};\nexport declare const typefaces: Readonly<Record<FontId, import('./lettering.js').Typeface>>;\nexport declare const fonts: readonly FontId[];\n`,
-);
+await Promise.all(writes);
