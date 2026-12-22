@@ -185,7 +185,8 @@ export function preset(name: PresetName, options: PresetOptions = {}): Generator
                 y = 0.62 * Math.sin(u);
               dot(0.94 * x + 0.34 * y, 0.94 * y - 0.34 * x, shadeCode(0.55 + 0.43 * ca * cu));
             } else {
-              const ang = u + t * 2 + i;
+              // The orbit makes a half turn per loop. The extra half phase closes the seam.
+              const ang = u + t * 2.5 + i;
               const x = 0.81 * Math.cos(ang),
                 y = 0.24 * Math.sin(ang);
               const f = u / tau,

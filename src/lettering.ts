@@ -65,10 +65,15 @@ const escapeXml = (value: string) =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;');
 
+// XML forbids these even when escaped, so an SVG containing one would not open.
+const notXml = /[\0-\x08\v\f\x0e-\x1f\p{Cs}\uFFFE\uFFFF]/u;
+
 /** Standalone SVG for an image file or inline HTML. No script or external font. */
 export function toSvg(options: Lettering & { color?: string }): string {
   const { rows, width, height, viewBox, label } = layout(options);
   if (!width) throw new TypeError('Enter some text or artwork.');
+  if (notXml.test(label ?? '') || rows.some((row) => notXml.test(row.value)))
+    throw new TypeError('Remove control characters, such as terminal color codes, from the artwork.');
   const color = options.color ?? 'currentColor';
   if (!/^(?:[a-z]+|#(?:[a-f\d]{3,4}|[a-f\d]{6}|[a-f\d]{8}))$/i.test(color))
     throw new TypeError('Use a named color or hex code.');

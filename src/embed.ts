@@ -57,16 +57,19 @@ export function mountScene(host: HTMLElement, scene: Scene): AsciiPlayer {
   const player = createAscii(stage, {
     src,
     autoplay: false,
-    loop: true,
     label: sceneLabel(scene),
     effect: scene.interactive ? repel() : undefined,
+    onEnd: () => show(false),
   });
   host.append(frame);
   const media = matchMedia('(prefers-reduced-motion: reduce)');
   let running = false;
-  function setPlaying(value: boolean) {
+  function show(value: boolean) {
     running = value;
     button.textContent = value ? 'Pause animation' : 'Play animation';
+  }
+  function setPlaying(value: boolean) {
+    show(value);
     if (value) player.play();
     else player.pause();
   }

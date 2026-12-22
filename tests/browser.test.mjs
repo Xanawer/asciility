@@ -4,7 +4,7 @@ import { build } from 'esbuild';
 import { chromium } from 'playwright';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
-import { Ascii } from 'asciility/react';
+import { Ascii, AsciiScene } from 'asciility/react';
 import { AsciiText } from 'asciility/text';
 
 let browser, script;
@@ -24,12 +24,13 @@ before(async () => {
       contents: `
     import {createAscii} from 'asciility';
     import 'asciility/element';
-    import {Ascii,AsciiText} from 'asciility/react';
+    import {Ascii,AsciiScene,AsciiText} from 'asciility/react';
+    import {mountScene} from 'asciility/embed';
     import {convertMedia} from 'asciility/convert';
     import {createElement as h, StrictMode} from 'react';
     import {hydrateRoot} from 'react-dom/client';
     const hydrateComponent = (Component) => (props) => hydrateRoot(document.querySelector('#host'), h(StrictMode, null, h(Component, props)));
-    Object.assign(window,{createAscii,convertMedia,hydrate:hydrateComponent(Ascii),hydrateText:hydrateComponent(AsciiText)})`,
+    Object.assign(window,{createAscii,mountScene,convertMedia,hydrate:hydrateComponent(Ascii),hydrateScene:hydrateComponent(AsciiScene),hydrateText:hydrateComponent(AsciiText)})`,
     },
   });
   script = result.outputFiles[0].text;
@@ -224,3 +225,83 @@ test('static art accepts unpadded rows, stays decorative by default and escapes 
   assert.match(rows, /aria-hidden="true"/);
   assert.match(rows, /&lt;svg&gt;/);
 });
+
+test('seeking with reduced motion shows the requested frame without starting playback', async (t) => {
+  const { p } = await pageFor(t, '', 'reduce');
+  await p.evaluate(() => {
+    window.player = createAscii('#host', { src: ['A', 'B', 'C', 'D'] });
+    player.seek(100);
+  });
+  assert.equal(await p.textContent('pre'), 'B');
+  await p.waitForTimeout(350);
+  assert.equal(await p.textContent('pre'), 'B');
+  // An explicit play still overrides the preference, and later seeks keep going.
+  await p.evaluate(() => {
+    player.play();
+    player.seek(0);
+  });
+  await p.waitForFunction(() => document.querySelector('pre').textContent === 'C');
+});
+test('HTML element updates color and label without reloading or losing its frame', async (t) => {
+  const { p, requests } = await pageFor(t, '<ascii-player src="/clip.json" loop></ascii-player>');
+  const art = p.locator('ascii-player pre');
+  await p.waitForFunction(
+    () => document.querySelector('ascii-player').shadowRoot.querySelector('pre')?.textContent,
+  );
+  const state = await p.evaluate(() => {
+    const el = document.querySelector('ascii-player');
+    const pre = el.shadowRoot.querySelector('pre');
+    const stage = pre.parentElement;
+    el.seek(250);
+    el.setAttribute('color', 'rgb(1, 2, 3)');
+    el.setAttribute('label', 'Named');
+    const named = [stage.getAttribute('aria-label'), stage.getAttribute('aria-hidden')];
+    const color = getComputedStyle(pre).color;
+    el.removeAttribute('label');
+    el.removeAttribute('color');
+    return {
+      named,
+      color,
+      hidden: stage.getAttribute('aria-hidden'),
+      role: stage.getAttribute('role'),
+      cleared: stage.style.color,
+      connected: pre.isConnected,
+    };
+  });
+  assert.deepEqual(state, {
+    named: ['Named', null],
+    color: 'rgb(1, 2, 3)',
+    hidden: 'true',
+    role: null,
+    cleared: '',
+    connected: true,
+  });
+  assert.equal(await art.textContent(), 'TWO');
+  assert.deepEqual(requests, ['/clip.json']);
+});
+for (const kind of ['mountScene', 'AsciiScene'])
+  test(`${kind}: a one-shot clip stops, then its button replays it`, async (t) => {
+    for (const frames of [['A', 'B'], ['A']]) {
+      const props = { clip: { frames, fps: 5, loop: false } };
+      const react = kind === 'AsciiScene';
+      const markup = react ? renderToString(React.createElement(AsciiScene, props)) : '';
+      const { p } = await pageFor(t, markup);
+      await p.evaluate(
+        ([props, react]) => {
+          if (react) hydrateScene(props);
+          else mountScene(document.querySelector('#host'), props);
+        },
+        [props, react],
+      );
+      const button = p.locator('button');
+      await p.getByRole('button', { name: 'Pause animation' }).waitFor();
+      await p.getByRole('button', { name: 'Play animation' }).waitFor();
+      assert.equal(await p.textContent('pre'), frames.at(-1));
+      await p.waitForTimeout(300);
+      assert.equal(await p.textContent('pre'), frames.at(-1));
+      await button.click();
+      assert.equal(await button.textContent(), 'Pause animation');
+      assert.equal(await p.textContent('pre'), 'A');
+      await p.getByRole('button', { name: 'Play animation' }).waitFor();
+    }
+  });

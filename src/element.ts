@@ -1,4 +1,4 @@
-import { createAscii, type AsciiPlayer } from './player.js';
+import { createAscii, setLabel, type AsciiPlayer } from './player.js';
 
 // Side-effect entry point; safe to import during a server build.
 if (typeof customElements !== 'undefined' && !customElements.get('ascii-player')) {
@@ -19,8 +19,13 @@ if (typeof customElements !== 'undefined' && !customElements.get('ascii-player')
       this.player?.destroy();
       this.player = undefined;
     }
-    attributeChangedCallback() {
-      if (this.isConnected && this.shadowRoot) this.mount();
+    attributeChangedCallback(name: string, _previous: string | null, value: string | null) {
+      if (!this.isConnected || !this.shadowRoot) return;
+      const stage = this.shadowRoot.lastElementChild!.firstElementChild as HTMLElement | null;
+      // Presentation only. Keep the loaded clip, its clock and the current frame.
+      if (stage && name === 'color') stage.style.color = value ?? '';
+      else if (stage && name === 'label') setLabel(stage, value);
+      else this.mount();
     }
     private mount() {
       this.player?.destroy();

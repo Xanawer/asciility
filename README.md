@@ -151,7 +151,7 @@ export default function Hero() {
 }
 ```
 
-`AsciiScene` includes the poster, playback controls and reduced-motion behavior. Pass either `preset` and optional `columns`, or `clip` with imported JSON. Set `color`, `background`, `label` and `interactive` as needed. `AsciiTorus` is shorthand for `AsciiScene` with the `torus` preset. All ten presets run without media files:
+`AsciiScene` includes the poster, playback controls and reduced-motion behavior. Pass either `preset` and optional `columns`, or `clip` with imported JSON. Set `color`, `background`, `label` and `interactive` as needed. `AsciiTorus` is shorthand for `AsciiScene` with the `torus` preset. A clip saved with `loop: false` plays once, then the button offers to play it again. All ten presets run without media files:
 
 `torus` · `waves` · `orbit` · `helix` · `ripple` · `terrain` · `globe` · `rain` · `tunnel` · `plasma`
 
@@ -309,6 +309,7 @@ Choose `mode: 'shape'` to match character strokes or `mode: 'tone'` to match bri
 | `color`, `label`   | CSS color and accessible description. Text inherits color by default.                                          |
 | `effect`           | `(text, { width, height, timeMs, pointer }) => string`. Pointer coordinates are in character cells, or `null`. |
 | `onError`          | Callback for URL loading and parsing errors. The poster stays visible.                                         |
+| `onEnd`            | Callback when a non-looping animation finishes playing.                                                        |
 
 | Method      | Behavior                                                                                          |
 | ----------- | ------------------------------------------------------------------------------------------------- |
@@ -317,7 +318,7 @@ Choose `mode: 'shape'` to match character strokes or `mode: 'tone'` to match bri
 | `seek(ms)`  | Jump to elapsed milliseconds. Loops wrap, one-shots clamp, and paused players stay paused.        |
 | `destroy()` | Stop work and remove the vanilla JS surface. React and the HTML element handle their own cleanup. |
 
-Explicit playback controls can override reduced motion. In React, pass a ref of type `AsciiControls` to use `play`, `pause` and `seek`. Changing `src`, `poster`, `loop`, `autoplay`, `effect` or `onError` remounts playback.
+Explicit playback controls can override reduced motion. In React, pass a ref of type `AsciiControls` to use `play`, `pause` and `seek`. Changing `src`, `poster`, `loop`, `autoplay`, `effect`, `onError` or `onEnd` remounts playback.
 
 <details>
 <summary><strong>Self-host the HTML player</strong></summary>
@@ -329,7 +330,7 @@ Import `asciility/element` once from your app's JS entry. Alternatively, copy `n
 <ascii-player src="/drift.json" autoplay loop label="Jellyfish"></ascii-player>
 ```
 
-The element uses boolean HTML attributes. `autoplay` and `loop` default to off. It supports `color`, `label` and playback controls. Listen for `error` and read `event.detail` for loading errors.
+The element uses boolean HTML attributes. `autoplay` and `loop` default to off. It supports `color`, `label` and playback controls. Changing `color` or `label` keeps playback going. Changing `src`, `autoplay` or `loop` restarts it. Listen for `error` and read `event.detail` for loading errors.
 
 </details>
 

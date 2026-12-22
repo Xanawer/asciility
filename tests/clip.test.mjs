@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { getPoster, parseClip } from 'asciility';
-import { torus } from 'asciility/presets';
+import { preset, presets, torus } from 'asciility/presets';
 import { repel } from 'asciility/effects';
 import { timeline } from '../dist/clip.js';
 
@@ -60,4 +60,19 @@ test('pointer displacement preserves the grid and stops when the pointer leaves'
   const frame = { width: 6, height: 1, pointer: { x: 2, y: 0.5 }, timeMs: 0 };
   assert.equal(effect('  x', frame), '   x');
   assert.equal(effect('  x', { ...frame, pointer: null }), '  x');
+});
+test('every preset ends its loop where it began', () => {
+  for (const id of Object.keys(presets)) {
+    const { render, durationMs, width } = preset(id, { columns: 78 });
+    const cells = (ms) =>
+      render(ms)
+        .split('\n')
+        .map((row) => row.padEnd(width))
+        .join('');
+    const start = cells(0),
+      end = cells(durationMs);
+    // Allow a few cells for floating-point rounding.
+    const changed = Array.from(start).filter((c, i) => c !== end[i]).length;
+    assert(changed < 10, `${id}: ${changed} cells jump`);
+  }
 });

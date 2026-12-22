@@ -23,6 +23,8 @@ export interface AsciiOptions {
   label?: string;
   effect?: Effect;
   onError?: (error: Error) => void;
+  /** Called when playback of a non-looping animation reaches its end. */
+  onEnd?: () => void;
 }
 export interface AsciiControls {
   play(): void;
@@ -64,6 +66,19 @@ export function textStyle(grid?: Grid) {
     height: `${h * 0.9}em`,
     fontSize: `min(${100 / (w * 0.61)}cqw, ${100 / (h * 0.9)}cqh)`,
   } as const;
+}
+
+/** Name the surface for assistive technology, or hide it when decorative. */
+export function setLabel(stage: HTMLElement, label?: string | null) {
+  if (label) {
+    stage.setAttribute('role', 'img');
+    stage.setAttribute('aria-label', label);
+    stage.removeAttribute('aria-hidden');
+  } else {
+    stage.removeAttribute('role');
+    stage.removeAttribute('aria-label');
+    stage.setAttribute('aria-hidden', 'true');
+  }
 }
 
 export function attach(
@@ -145,12 +160,16 @@ export function attach(
     const ms = t.loop ? time % t.duration : Math.min(time, t.duration);
     const { text, next } = t.sample(ms);
     paint(effect ? effect(text, { width: t.width, height: t.height, timeMs: ms, pointer }) : text);
+    // A single frame never changes, but a one-shot still has to end.
+    const wait = next ?? (t.loop ? null : t.duration - ms);
     if (!t.loop && time >= t.duration) {
+      const finished = started !== undefined;
       freeze();
       ended = true;
       wanted = false;
-    } else if (started !== undefined && next !== null) {
-      timer = window.setTimeout(() => draw(t), Math.min(2147483647, Math.max(1, Math.ceil(next))));
+      if (finished) options.onEnd?.();
+    } else if (started !== undefined && wait !== null) {
+      timer = window.setTimeout(() => draw(t), Math.min(2147483647, Math.max(1, Math.ceil(wait))));
     }
   }
   function sync() {
@@ -247,6 +266,8 @@ export function attach(
       offset = ms;
       ended = false;
       still = false;
+      // Showing the requested frame must not start motion the visitor opted out of.
+      if (media.matches && !explicit) wanted = false;
       explicit = true;
       sync();
     },
@@ -266,10 +287,7 @@ export function createAscii(target: string | HTMLElement, options: AsciiOptions)
   const pre = document.createElement('pre');
   Object.assign(stage.style, surfaceStyle(options.poster));
   if (options.color) stage.style.color = options.color;
-  if (options.label) {
-    stage.setAttribute('role', 'img');
-    stage.setAttribute('aria-label', options.label);
-  } else stage.setAttribute('aria-hidden', 'true');
+  setLabel(stage, options.label);
   stage.append(pre);
   const player = attach(stage, pre, options);
   el.append(stage);

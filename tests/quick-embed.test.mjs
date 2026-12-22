@@ -67,6 +67,11 @@ test('lettering: build-time fonts, SSR and standalone SVG agree on grid and esca
   assert.match(toSvg({ text: 'a"&<b' }), /aria-label="a&quot;&amp;&lt;b"/);
   assert.doesNotMatch(toSvg({ art: '</text><image>' }), /<image>/);
   assert.throws(() => toSvg({ art: 'hello', color: 'red;display:none' }));
+  for (const bad of ['\x1b[31mred', 'a\0b', '\ud800', '\uffff']) {
+    assert.throws(() => toSvg({ art: bad }), /control characters/);
+    assert.throws(() => toSvg({ art: 'ok', label: bad }), /control characters/);
+  }
+  assert.match(toSvg({ art: '\tA\r\n🌕█', label: 'two\nlines' }), /🌕█/);
   assert.throws(() => renderText('👋'), /ASCII/);
   assert.throws(() => renderText('Hi', 'bad-font'), /font/);
 });
@@ -873,4 +878,32 @@ test('font search preserves non-Latin letters, accents and punctuation-only quer
     await p.fill('#font-search', query);
     assert.equal(await p.locator('#specimens button:visible').count(), count, query);
   }
+});
+
+test('an import that fails in another tab is reported on return, then cleared', async (t) => {
+  const p = await start(t);
+  await p.click('#media');
+  await p.evaluate(() => {
+    const gate = new Promise((resolve) => (window.resumeRead = resolve));
+    const read = File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer = async function () {
+      await gate;
+      return read.call(this);
+    };
+  });
+  await p.setInputFiles('#file', {
+    name: 'broken.gif',
+    mimeType: 'image/gif',
+    buffer: Buffer.from('oops'),
+  });
+  await p.click('#word');
+  await p.evaluate(() => window.resumeRead());
+  await p.waitForTimeout(200);
+  await p.click('#media');
+  assert(await p.isVisible('#progress'));
+  assert.match(await p.textContent('#progress'), /broken\.gif.*Drift is still selected/);
+  assert(await p.isEnabled('#action'));
+  await p.click('#word');
+  await p.click('#media');
+  assert(await p.isHidden('#progress'));
 });

@@ -9,9 +9,17 @@ export function clipSource(refresh) {
   let selected = 'drift';
   let local;
   let pending = '';
-  let error = '';
+  let failure = null;
+  let unseen = false;
 
+  // Name the current selection, which may have changed since the import failed.
+  function failureText() {
+    if (!failure) return '';
+    const kept = selected === 'drift' ? 'Drift' : local?.name;
+    return `Could not import ${failure.name}. ${kept ? `${kept} is still selected.` : 'No clip selected.'} ${failure.retry}`;
+  }
   function updateStatus() {
+    const error = failureText();
     $('progress').hidden = !pending && !error;
     $('progress').textContent = pending || error;
     $('progress').classList.toggle('bad', !!error);
@@ -22,7 +30,7 @@ export function clipSource(refresh) {
     const file = $('file').files[0];
     $('file').value = '';
     if (!file || pending) return;
-    error = '';
+    failure = null;
     pending = `Reading ${file.name}…`;
     refresh();
     try {
@@ -35,15 +43,15 @@ export function clipSource(refresh) {
       local = { name: file.name, clip };
       selected = 'custom';
     } catch (e) {
-      const kept = selected === 'drift' ? 'Drift' : local?.name;
       const retry =
         e instanceof RangeError || e.message?.startsWith('GIF import requires')
           ? e.message
           : 'Try a valid GIF, H.264 MP4 or WebM.';
-      error = `Could not import ${file.name}. ${kept ? `${kept} is still selected.` : 'No clip selected.'} ${retry}`;
+      failure = { name: file.name, retry };
+      unseen = true;
     } finally {
       pending = '';
-      refresh(!error);
+      refresh(!failure);
     }
   };
 
@@ -59,7 +67,8 @@ export function clipSource(refresh) {
     },
     select(id) {
       selected = id === 'custom' ? 'custom' : 'drift';
-      error = '';
+      // A failure in another tab stays until the visitor returns to read it.
+      if (!unseen) failure = null;
     },
     display() {
       const custom = selected === 'custom';
@@ -72,6 +81,7 @@ export function clipSource(refresh) {
       $('clipname').hidden = !custom || !local;
       $('lifetime').hidden = !custom || !local;
       updateStatus();
+      if (!pending) unseen = false;
     },
   };
 }

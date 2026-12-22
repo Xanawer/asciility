@@ -2,6 +2,7 @@
 
 import {
   forwardRef,
+  useCallback,
   useEffect,
   useImperativeHandle,
   useMemo,
@@ -30,7 +31,7 @@ export interface AsciiProps extends AsciiOptions {
 
 /** Renders the still frame on the server. Playback never sets React state. */
 export const Ascii = forwardRef<AsciiControls, AsciiProps>(function Ascii(
-  { src, poster, label, effect, loop, autoplay, onError, className, style, color },
+  { src, poster, label, effect, loop, autoplay, onError, onEnd, className, style, color },
   ref,
 ) {
   const stage = useRef<HTMLDivElement>(null);
@@ -63,13 +64,14 @@ export const Ascii = forwardRef<AsciiControls, AsciiProps>(function Ascii(
       effect,
       autoplay,
       onError,
+      onEnd,
     });
     player.current = current;
     return () => {
       current.destroy();
       player.current = null;
     };
-  }, [src, poster, effect, loop, autoplay, onError]);
+  }, [src, poster, effect, loop, autoplay, onError, onEnd]);
   return (
     <div
       className={className}
@@ -99,6 +101,7 @@ export function AsciiScene(props: Scene) {
   );
   const ref = useRef<AsciiControls>(null);
   const [playing, setPlaying] = useState(false);
+  const onEnd = useCallback(() => setPlaying(false), []);
   useEffect(() => {
     const media = matchMedia('(prefers-reduced-motion: reduce)');
     const sync = () => setPlaying(!media.matches);
@@ -117,7 +120,7 @@ export function AsciiScene(props: Scene) {
         src={src}
         effect={interactive ? scatter : undefined}
         autoplay={false}
-        loop
+        onEnd={onEnd}
         label={sceneLabel(props)}
       />
       <button type="button" style={controlStyle} onClick={() => setPlaying((p) => !p)}>
