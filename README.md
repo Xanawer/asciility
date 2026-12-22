@@ -398,3 +398,7 @@ npm install ./asciility-0.1.0-alpha.6.tgz
 ```
 
 `npm run pages` builds the public playground, HTML player, sample clip and package archive in `site/`. The offline playground uses the same public imports. Its embedded clip and converter are not part of the player bundle.
+
+## License
+
+[MIT](LICENSE). Bundled fonts and libraries keep their own terms. See [third-party notices](THIRD_PARTY.md).

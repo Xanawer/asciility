@@ -2,6 +2,7 @@
   "name": "asciility",
   "version": "0.1.0-alpha.6",
   "description": "Generate responsive ASCII lettering and embed interactive animations, video clips and GIFs.",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Xanawer/asciility.git"
