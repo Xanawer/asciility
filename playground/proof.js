@@ -27,7 +27,8 @@ if (!document.documentElement.hasAttribute('data-override'))
 
 // Proof on white unless it falls below 4.5:1. Only let the sheet follow the
 // workspace if either stock is legible. Keep the export theme-independent.
-export function proofStock(ink) {
+// An animation export has a fixed background, so its paper always shows that one.
+export function proofStock(ink, fixed) {
   const [r, g, b] = ink
     .slice(1)
     .match(/../g)
@@ -39,7 +40,7 @@ export function proofStock(ink) {
   const white = 1.05 / (lightness + 0.05);
   const black = (lightness + 0.05) / 0.05;
   const stock = white >= 4.5 ? 'white' : 'black';
-  sheet.dataset.stock = Math.min(white, black) >= 4.5 ? 'auto' : stock;
+  sheet.dataset.stock = !fixed && Math.min(white, black) >= 4.5 ? 'auto' : stock;
   // The ribbon in the paper slot carries the same ink as the proof.
   bench.style.setProperty('--ink', ink);
   return stock;
@@ -144,4 +145,26 @@ export function setGrid(columns, lines) {
   zoom.hidden = true;
   inspect(false);
   measure();
+  pin();
 }
+
+// On a phone the settings are longer than the screen. Once the artwork scrolls
+// away, keep the same live sheet in view, smaller, until the settings end. The
+// caption holds its place, so nothing on the page moves.
+const caption = sheet.nextElementSibling;
+const panel = document.getElementById('panel');
+const tall = matchMedia('(max-width: 850px) and (min-height: 600px)');
+const pinnedHeight = 132;
+function pin() {
+  const pinned =
+    tall.matches &&
+    !!grid &&
+    !picture.classList.contains('full-size') &&
+    caption.getBoundingClientRect().top < pinnedHeight &&
+    panel.getBoundingClientRect().bottom > pinnedHeight * 2;
+  if (pinned === sheet.classList.contains('pinned')) return;
+  sheet.classList.toggle('pinned', pinned);
+  document.documentElement.classList.toggle('has-pinned', pinned);
+}
+window.addEventListener('scroll', pin, { passive: true });
+window.addEventListener('resize', pin);

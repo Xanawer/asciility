@@ -1006,3 +1006,77 @@ test('an import that fails in another tab is reported on return, then cleared', 
   await p.click('#media');
   assert(await p.isHidden('#progress'));
 });
+
+test('animations use the paper of a short laptop screen without hiding the ink', async (t) => {
+  const p = await start(t);
+  await p.setViewportSize({ width: 1280, height: 720 });
+  await p.click('#ring');
+  const art = await p.locator('#picture pre').boundingBox();
+  assert(art.height >= 200, `${art.height}px`);
+  const inks = await p.locator('#inks').boundingBox();
+  assert(inks.y + inks.height <= 720, `${inks.y + inks.height}px`);
+});
+
+test('a phone keeps the live artwork in view beside the settings, then lets it go', async (t) => {
+  const p = await start(t);
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.click('#ring');
+  const pinned = () => p.locator('#canvas').evaluate((el) => el.classList.contains('pinned'));
+  assert.equal(await pinned(), false);
+  const stage = await p.locator('#picture pre').elementHandle();
+  const height = await p.evaluate(() => document.documentElement.scrollHeight);
+  await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await p.waitForFunction(() => document.querySelector('#canvas.pinned'));
+  assert.equal(await p.evaluate(() => document.documentElement.scrollHeight), height);
+  const box = await p.locator('#picture pre').boundingBox();
+  assert(box.y >= 0 && box.y + box.height <= 132 && box.height > 80);
+  await p.getByRole('button', { name: 'Cobalt' }).click();
+  assert(await stage.evaluate((el) => el.isConnected));
+  assert(await pinned());
+  await p.click('#code');
+  await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await p.waitForFunction(() => !document.querySelector('#canvas.pinned'));
+  await p.evaluate(() => scrollTo(0, 0));
+  assert.equal(await pinned(), false);
+});
+
+test('copy and download confirm on the button, then restore its label', async (t) => {
+  const p = await start(t);
+  await p.evaluate(() =>
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} } }),
+  );
+  const label = (id) => p.locator(id).innerText();
+  await p.click('#copy');
+  await p.waitForFunction(() => /Copied/.test(document.querySelector('#copy').textContent));
+  await p.click('#copy');
+  await getFile(p, '#action');
+  assert.match(await label('#action'), /Saved/);
+  await p.waitForFunction(() => /Copy HTML/.test(document.querySelector('#copy').textContent));
+  await p.waitForFunction(() => /Download SVG/.test(document.querySelector('#action').textContent));
+  // Changing the panel while it confirms must not bring back an old label.
+  await p.click('#code');
+  await p.click('#copyagent');
+  await p.waitForFunction(() => /Copied/.test(document.querySelector('#copyagent').textContent));
+  await p.click('#agent');
+  assert.equal(await label('#copyagent'), 'Copy for agent');
+  await p.waitForTimeout(1900);
+  assert.equal(await label('#copyagent'), 'Copy for agent');
+});
+
+test('animation paper matches the exported background in dark mode', async (t) => {
+  const p = await start(t);
+  await p.click('#theme');
+  await p.click('#ring');
+  const paper = () => p.locator('#canvas').evaluate((el) => getComputedStyle(el).backgroundColor);
+  for (const [ink, color] of [
+    ['Vermilion', 'rgb(255, 255, 255)'],
+    ['White', 'rgb(0, 0, 0)'],
+  ]) {
+    await p.getByRole('button', { name: ink, exact: true }).click();
+    assert.equal(await paper(), color);
+    await p.click('#preview');
+    const output = p.locator('#output-stage > div');
+    assert.equal(await output.evaluate((el) => getComputedStyle(el).backgroundColor), color);
+    await p.keyboard.press('Escape');
+  }
+});

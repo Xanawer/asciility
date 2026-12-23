@@ -145,7 +145,7 @@ function applyInk(value) {
   updateActions();
 }
 function paint() {
-  const stock = proofStock(ink);
+  const stock = proofStock(ink, mode !== 'word');
   $('picker').value = ink;
   $('hex').textContent = ink.toUpperCase();
   Array.from($('inks').children).forEach((b, i) =>
@@ -293,16 +293,38 @@ motion.onchange = () => {
 };
 $('restore-clip').onclick = () => $('import').click();
 $('preview').onclick = () => previewHtml(design.options);
-function save(file, data, type) {
+// Confirm on the button itself. The status line can be below the screen.
+const confirming = new Map();
+function acknowledge(button, message) {
+  confirming.get(button)?.();
+  const label = document.createTreeWalker(button, NodeFilter.SHOW_TEXT, (node) =>
+    node.data.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP,
+  );
+  const node = label.nextNode();
+  const original = node.data;
+  button.style.minWidth = `${button.offsetWidth}px`;
+  node.data = message;
+  function restore() {
+    clearTimeout(timer);
+    confirming.delete(button);
+    button.style.minWidth = '';
+    // A label that changed in the meantime has replaced this node.
+    node.data = original;
+  }
+  const timer = setTimeout(restore, 1800);
+  confirming.set(button, restore);
+}
+function save(button, file, data, type) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([data], { type }));
   a.download = file;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   tell(`Saved ${file}`);
+  acknowledge(button, 'Saved ✓');
   pica.print();
 }
-async function copy(text) {
+async function copy(button, text) {
   const original = design;
   try {
     await navigator.clipboard.writeText(text);
@@ -318,17 +340,19 @@ async function copy(text) {
   if (!canExport() || original !== design) return;
   $('manual').hidden = true;
   tell('Copied.');
+  acknowledge(button, 'Copied ✓');
   pica.print();
 }
 $('downloadjson').onclick = () =>
-  save(`${media.id}.json`, JSON.stringify(design.options.clip), 'application/json');
+  save($('downloadjson'), `${media.id}.json`, JSON.stringify(design.options.clip), 'application/json');
 $('action').onclick = () =>
   save(
+    $('action'),
     design.filename,
     design.svg ?? documentHtml(design.options),
     design.svg ? 'image/svg+xml' : 'text/html',
   );
-$('copy').onclick = () => copy(design.svg ?? htmlFragment(design.options));
+$('copy').onclick = () => copy($('copy'), design.svg ?? htmlFragment(design.options));
 function closePanel() {
   const trigger = $(open);
   open = '';
@@ -360,9 +384,10 @@ for (const k of ['react', 'vanilla'])
   };
 $('copyagent').onclick = () =>
   copy(
+    $('copyagent'),
     open === 'code' && design.options.clip ? handoff(design, react, false).code : $('task').value,
   );
-$('copyinstall').onclick = () => copy(install);
+$('copyinstall').onclick = () => copy($('copyinstall'), install);
 $('zip').onclick = () => {
   const { options, svg, filename } = design;
   const stem = filename.split('.')[0];
@@ -376,6 +401,6 @@ $('zip').onclick = () => {
     ),
   };
   if (asset) files[asset] = strToU8(JSON.stringify(options.clip));
-  save(stem + '.zip', zipSync(files, { level: 1 }), 'application/zip');
+  save($('zip'), stem + '.zip', zipSync(files, { level: 1 }), 'application/zip');
 };
 route();
