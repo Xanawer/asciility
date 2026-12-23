@@ -72,11 +72,11 @@ export function clipSource(refresh) {
     },
     display() {
       const custom = selected === 'custom';
-      $('custom').hidden = !local;
-      $('custom').title = local?.name ?? '';
+      $('clip-custom').hidden = !local;
+      $('clip-custom').title = local?.name ?? '';
       for (const id of ['drift', 'custom'])
-        $(id).setAttribute('aria-pressed', String(selected === id));
-      for (const id of ['import', 'drift', 'custom']) $(id).disabled = !!pending;
+        $(`clip-${id}`).setAttribute('aria-pressed', String(selected === id));
+      for (const id of ['import', 'clip-drift', 'clip-custom']) $(id).disabled = !!pending;
       $('clipname').textContent = custom && local ? `Selected: ${local.name}` : '';
       $('clipname').hidden = !custom || !local;
       $('lifetime').hidden = !custom || !local;

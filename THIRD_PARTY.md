@@ -1,7 +1,7 @@
 # Third-party notices
 
 The playground UI embeds [Archivo](https://github.com/Omnibus-Type/Archivo),
-Latin variable WOFF2 from Google Fonts. Copyright 2020 The Archivo Project Authors.
+Latin variable WOFF2 (weight and width axes) from Google Fonts. Copyright 2020 The Archivo Project Authors.
 See the [SIL Open Font License 1.1](playground/archivo/OFL.txt). The font is not
 included in artwork exports or the library runtime.
 

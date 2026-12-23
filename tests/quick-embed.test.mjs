@@ -147,8 +147,8 @@ test('offline wordmark and downloaded SVG agree; invalid text cannot export stal
 });
 test('downloaded animation is self-contained, respects reduced motion, pauses and resumes at 320px', async (t) => {
   const p = await start(t);
-  await p.click('#ring');
-  await p.selectOption('#preset', 'waves');
+  await p.click('#tab-ring');
+  await p.getByRole('radio', { name: presets.waves }).check();
   await p.waitForURL((u) => u.hash === '#waves');
   const html = (await getFile(p, '#action')).toString();
   const dest = await p.context().newPage();
@@ -225,7 +225,7 @@ for (const react of [true, false])
     );
     for (const type of ['word', 'torus', 'drift', 'custom']) {
       if (type === 'custom') await p.setInputFiles('#file', 'tests/alpha.gif');
-      else await p.click({ word: '#word', torus: '#ring', drift: '#media' }[type]);
+      else await p.click({ word: '#tab-word', torus: '#tab-ring', drift: '#tab-media' }[type]);
       if (type !== 'word') await p.waitForURL((u) => u.hash === '#' + type);
       await p.click('#copyagent');
       const code = await p.evaluate(() => window.copied);
@@ -282,7 +282,7 @@ test('theme follows the system until chosen, persists, and never recolors the do
   await p.reload();
   assert.equal(await scheme(), 'dark');
   assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
-  await p.click('#ring');
+  await p.click('#tab-ring');
   const html = await getFile(p, '#action');
   const stage = await p.locator('#picture pre').elementHandle();
   await toggle.click();
@@ -321,7 +321,7 @@ test('ink choice controls proof contrast and agent guidance, independent of the 
   assert.equal(await p.evaluate(() => document.activeElement.id), 'agent');
 });
 
-test('ruler measures the artwork, leaves registration marks clear, and fits on phones', async (t) => {
+test('ruler measures the artwork, leaves the feed holes clear, and fits on phones', async (t) => {
   const p = await start(t);
   for (const width of [320, 390, 560, 850, 851, 1360]) {
     await p.setViewportSize({ width, height: 816 });
@@ -347,6 +347,100 @@ test('ruler measures the artwork, leaves registration marks clear, and fits on p
   }
 });
 
+test('each paper bar is three character rows tall, starting at the first row', async (t) => {
+  const p = await start(t);
+  const bars = () =>
+    p.evaluate(() => {
+      const sheet = document.querySelector('#canvas');
+      const { backgroundSize, backgroundPositionY } = getComputedStyle(sheet);
+      const top = sheet.getBoundingClientRect().top;
+      const svg = document.querySelector('#picture svg');
+      const pre = document.querySelector('#picture pre');
+      const box = pre?.getBoundingClientRect();
+      const ctm = svg?.getScreenCTM();
+      const row = box ? box.height / pre.textContent.split('\n').length : 11 * ctm.d;
+      return {
+        size: Math.abs(parseFloat(backgroundSize.split(' ')[1]) - row * 6) < 0.1,
+        start: Math.abs(parseFloat(backgroundPositionY) - ((box?.top ?? ctm.f) - top)) < 0.5,
+      };
+    });
+  for (const width of [320, 851, 1440]) {
+    await p.setViewportSize({ width, height: 900 });
+    for (const text of ['A', 'James Lim']) {
+      await p.click('#tab-word');
+      await p.fill('#name', text);
+      assert.deepEqual(await bars(), { size: true, start: true }, `${width}: ${text}`);
+    }
+    await p.click('#tab-ring');
+    assert.deepEqual(await bars(), { size: true, start: true }, `${width}: preset`);
+  }
+  await p.setViewportSize({ width: 320, height: 750 });
+  await p.click('#tab-word');
+  await p.click('#zoom');
+  assert.deepEqual(await bars(), { size: true, start: true }, 'full size');
+  // A wider window ends the full-size view and changes the artwork under it.
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await p.waitForFunction(() => !document.querySelector('#picture.full-size'));
+  assert.deepEqual(await bars(), { size: true, start: true }, 'full size, then resized');
+});
+
+test('controls fit and keep their full labels at every layout width', async (t) => {
+  const p = await start(t);
+  for (const hash of ['word', 'torus', 'drift']) {
+    await p.goto(`${url}#${hash}`);
+    for (const width of [320, 375, 421, 700, 851, 900, 1099, 1100, 1240, 1399, 1400, 1440]) {
+      await p.setViewportSize({ width, height: 900 });
+      const cut = await p.evaluate(() => {
+        const range = document.createRange();
+        const wraps = (el) => {
+          range.selectNodeContents(el);
+          const ends = [...range.getClientRects()].filter((r) => r.width).map((r) => r.bottom);
+          return Math.max(...ends) - Math.min(...ends) > 12;
+        };
+        return [
+          ...(document.documentElement.scrollWidth > innerWidth ? ['page'] : []),
+          ...[...document.querySelectorAll('main .face-name, header button, #panel button')]
+            .filter((el) => el.checkVisibility() && el.textContent.trim())
+            // The small text buttons extend their hit area past the label on purpose.
+            .filter(
+              (el) =>
+                (el.scrollWidth > el.clientWidth + 1 && !el.closest('.type-actions')) ||
+                (el.localName === 'button' && wraps(el)),
+            )
+            .map((el) => el.textContent.trim()),
+        ];
+      });
+      assert.deepEqual(cut, [], `${hash} at ${width}`);
+    }
+  }
+});
+
+test('preset stills select an animation by pointer, keyboard or URL without moving the page', async (t) => {
+  const p = await start(t);
+  await p.click('#tab-ring');
+  const tiles = p.getByRole('radio');
+  assert.equal(await tiles.count(), Object.keys(presets).length);
+  assert.equal(await p.locator('#presets svg').count(), Object.keys(presets).length);
+  assert(await p.getByRole('radio', { name: presets.torus }).isChecked());
+  await p.getByRole('radio', { name: presets.torus }).press('ArrowRight');
+  await p.waitForURL((u) => u.hash === '#waves');
+  assert.equal(await p.evaluate(() => document.activeElement.value), 'waves');
+  await p.goto(`${url}#plasma`);
+  const plasma = p.getByRole('radio', { name: presets.plasma });
+  assert(await plasma.isChecked());
+  const box = await plasma.boundingBox();
+  assert(box.x >= 0 && box.x + box.width <= 320);
+  assert.equal(await p.evaluate(() => window.scrollY), 0);
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await p.setViewportSize({ width: 375, height: 750 });
+  await p.waitForFunction(() => {
+    const tile = document.querySelector('#presets label:has(:checked)').getBoundingClientRect();
+    return tile.left >= 0 && tile.right <= innerWidth;
+  });
+  await p.goBack();
+  assert(await p.getByRole('radio', { name: presets.waves }).isChecked());
+});
+
 test('a shared mobile URL opens the requested design without hiding the theme switch', async (t) => {
   const p = await start(t);
   for (const hash of ['word', 'drift', 'media', 'globe']) {
@@ -369,7 +463,7 @@ test('Pica fits above the proof and can be hidden across reloads without moving 
   ]) {
     await p.setViewportSize({ width, height });
     for (const tab of ['word', 'ring', 'media']) {
-      await p.click('#' + tab);
+      await p.click('#tab-' + tab);
       const pet = await cat.boundingBox();
       const head = await p.locator('header').boundingBox();
       const sheet = await p.locator('#canvas').boundingBox();
@@ -381,7 +475,7 @@ test('Pica fits above the proof and can be hidden across reloads without moving 
       assert(pet.x >= sheet.x && pet.x + pet.width <= sheet.x + sheet.width);
     }
   }
-  await p.click('#word');
+  await p.click('#tab-word');
   const before = await p.locator('#canvas').boundingBox();
   await p.click('#pica-toggle');
   assert(await cat.isHidden());
@@ -434,8 +528,13 @@ test('typing triggers a short reaction, then the heart receipt takes priority an
   const p = await start(t);
   // Let the preference change reset the sprite before starting the test clock.
   // Otherwise that reset can race the first typing timer on a slow runner.
+  await p.evaluate(() => {
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    motion.addEventListener('change', () => (window.motionChanged = true), { once: true });
+    window.motionQuery = motion;
+  });
   await p.emulateMedia({ reducedMotion: 'no-preference' });
-  await p.evaluate(() => new Promise(requestAnimationFrame));
+  await p.waitForFunction(() => window.motionChanged);
   await p.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
   await p.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
   const cat = p.locator('#pica');
@@ -571,8 +670,8 @@ test('imported fonts are selectable, searchable, removable and temporary', async
   await p.fill('#font-search', 'ansi');
   await p.press('#font-search', 'Enter');
   assert.match(await p.textContent('#picture'), /█/);
-  await p.click('#ring');
-  await p.click('#word');
+  await p.click('#tab-ring');
+  await p.click('#tab-word');
   assert.match(await p.textContent('#picture'), /█/);
   await p.click('#remove-font');
   assert.equal(await p.textContent('#picture'), before);
@@ -693,7 +792,9 @@ test('wordmark limits keep the full entry and explain invalid text at the field'
     assert(error.y >= field.y + field.height && error.y + error.height < 667);
     for (const id of ['action', 'copy', 'code', 'agent', 'zip'])
       assert(await p.isDisabled('#' + id));
-    assert.equal(await p.locator('#picture svg').count(), 0);
+    // Keep the last valid lettering for reference only. Nothing can export it.
+    assert.equal(await p.locator('#picture svg').count(), value ? 1 : 0);
+    assert.equal(await p.locator('#picture svg:not(.stale)').count(), 0);
   }
   await p.click('#browse');
   assert.equal(await p.textContent('#sample-note'), 'Sample: Asciility');
@@ -731,14 +832,14 @@ test('full-size lettering pans within the sheet and returns to the fitted view',
   assert(await proof.evaluate((el) => el.scrollWidth === el.clientWidth && !el.scrollLeft));
   assert(await p.isVisible('#ruler'));
   await zoom.click();
-  await p.click('#ring');
+  await p.click('#tab-ring');
   assert(await zoom.isHidden());
   assert.equal(await proof.getAttribute('role'), null);
 });
 
 test('pending conversion locks all clip outputs and failed replacements preserve the named source', async (t) => {
   const p = await start(t);
-  await p.click('#media');
+  await p.click('#tab-media');
   await p.click('#code');
   // Hold the actual file read so even a four-frame GIF has a deterministic pending state.
   await p.evaluate(() => {
@@ -770,9 +871,9 @@ test('pending conversion locks all clip outputs and failed replacements preserve
   assert(await p.isHidden('#prompt'));
   assert.equal(await p.inputValue('#task'), '');
   await p.getByRole('button', { name: 'Cobalt' }).click();
-  await p.click('#word');
+  await p.click('#tab-word');
   assert(await p.isEnabled('#action'));
-  await p.click('#media');
+  await p.click('#tab-media');
   assert(await p.isDisabled('#downloadjson'));
   await p.evaluate(() => window.resumeRead());
   await p.waitForURL((u) => u.hash === '#custom');
@@ -789,9 +890,9 @@ test('pending conversion locks all clip outputs and failed replacements preserve
   await p.waitForSelector('#import:enabled');
   assert.match(await p.textContent('#progress'), /broken.gif.*alpha.gif.*still selected.*Try/);
   assert.deepEqual(await getFile(p, '#downloadjson'), first);
-  await p.click('#drift');
+  await p.click('#clip-drift');
   assert(await p.isHidden('#progress'));
-  await p.click('#custom');
+  await p.click('#clip-custom');
   assert.equal(await p.textContent('#clipname'), 'Selected: alpha.gif');
   assert(await p.isHidden('#progress'));
 });
@@ -804,14 +905,14 @@ test('a missing local clip offers recovery without exporting the sample by mista
   assert.equal(await p.locator('#picture pre').count(), 0);
   for (const id of ['action', 'downloadjson', 'copy', 'code', 'zip', 'agent'])
     assert(await p.isDisabled('#' + id));
-  await p.click('#drift');
+  await p.click('#clip-drift');
   assert.equal(await p.textContent('#info'), '72 frames');
   assert(await p.isEnabled('#action'));
   await p.goBack();
   const chooser = p.waitForEvent('filechooser');
   await p.click('#restore-clip');
   await (await chooser).setFiles('tests/alpha.gif');
-  await p.waitForSelector('#custom');
+  await p.waitForSelector('#clip-custom');
   assert(await p.isHidden('#missing-clip'));
   assert.equal(await p.textContent('#info'), '4 frames');
   assert(await p.isEnabled('#downloadjson'));
@@ -820,7 +921,7 @@ test('a missing local clip offers recovery without exporting the sample by mista
 test('ink preserves the paused grid and preview matches the standalone HTML on both stocks', async (t) => {
   const p = await start(t);
   await p.click('#theme');
-  await p.click('#media');
+  await p.click('#tab-media');
   const pre = p.locator('#picture pre');
   const startFrame = await pre.textContent();
   await p.click('#toggle');
@@ -882,7 +983,7 @@ test('font search preserves non-Latin letters, accents and punctuation-only quer
 
 test('an import that fails in another tab is reported on return, then cleared', async (t) => {
   const p = await start(t);
-  await p.click('#media');
+  await p.click('#tab-media');
   await p.evaluate(() => {
     const gate = new Promise((resolve) => (window.resumeRead = resolve));
     const read = File.prototype.arrayBuffer;
@@ -896,14 +997,153 @@ test('an import that fails in another tab is reported on return, then cleared', 
     mimeType: 'image/gif',
     buffer: Buffer.from('oops'),
   });
-  await p.click('#word');
+  await p.click('#tab-word');
   await p.evaluate(() => window.resumeRead());
   await p.waitForTimeout(200);
-  await p.click('#media');
+  await p.click('#tab-media');
   assert(await p.isVisible('#progress'));
   assert.match(await p.textContent('#progress'), /broken\.gif.*Drift is still selected/);
   assert(await p.isEnabled('#action'));
-  await p.click('#word');
-  await p.click('#media');
+  await p.click('#tab-word');
+  await p.click('#tab-media');
   assert(await p.isHidden('#progress'));
+});
+
+test('animations use the paper of a short laptop screen without hiding the ink', async (t) => {
+  const p = await start(t);
+  await p.setViewportSize({ width: 1280, height: 720 });
+  await p.click('#tab-ring');
+  const art = await p.locator('#picture pre').boundingBox();
+  assert(art.height >= 200, `${art.height}px`);
+  const inks = await p.locator('#inks').boundingBox();
+  assert(inks.y + inks.height <= 720, `${inks.y + inks.height}px`);
+});
+
+test('a phone keeps the live artwork in view beside the settings, then lets it go', async (t) => {
+  const p = await start(t);
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.click('#tab-ring');
+  const pinned = () => p.locator('#canvas').evaluate((el) => el.classList.contains('pinned'));
+  assert.equal(await pinned(), false);
+  const stage = await p.locator('#picture pre').elementHandle();
+  const height = await p.evaluate(() => document.documentElement.scrollHeight);
+  await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await p.waitForFunction(() => document.querySelector('#canvas.pinned'));
+  assert.equal(await p.evaluate(() => document.documentElement.scrollHeight), height);
+  const box = await p.locator('#picture pre').boundingBox();
+  assert(box.y >= 0 && box.y + box.height <= 132 && box.height > 80);
+  await p.getByRole('button', { name: 'Cobalt' }).click();
+  assert(await stage.evaluate((el) => el.isConnected));
+  assert(await pinned());
+  await p.click('#code');
+  await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await p.waitForFunction(() => !document.querySelector('#canvas.pinned'));
+  await p.evaluate(() => scrollTo(0, 0));
+  assert.equal(await pinned(), false);
+});
+
+test('copy and download confirm on the button, then restore its label', async (t) => {
+  const p = await start(t);
+  await p.evaluate(() =>
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} } }),
+  );
+  const label = (id) => p.locator(id).innerText();
+  await p.click('#copy');
+  await p.waitForFunction(() => /Copied/.test(document.querySelector('#copy').textContent));
+  await p.click('#copy');
+  await getFile(p, '#action');
+  assert.match(await label('#action'), /Saved/);
+  await p.waitForFunction(() => /Copy HTML/.test(document.querySelector('#copy').textContent));
+  await p.waitForFunction(() => /Download SVG/.test(document.querySelector('#action').textContent));
+  // Changing the panel while it confirms must not bring back an old label.
+  await p.click('#code');
+  await p.click('#copyagent');
+  await p.waitForFunction(() => /Copied/.test(document.querySelector('#copyagent').textContent));
+  await p.click('#agent');
+  assert.equal(await label('#copyagent'), 'Copy for agent');
+  await p.waitForTimeout(1900);
+  assert.equal(await label('#copyagent'), 'Copy for agent');
+});
+
+test('animation paper matches the exported background in dark mode', async (t) => {
+  const p = await start(t);
+  await p.click('#theme');
+  await p.click('#tab-ring');
+  const paper = () => p.locator('#canvas').evaluate((el) => getComputedStyle(el).backgroundColor);
+  for (const [ink, color] of [
+    ['Vermilion', 'rgb(255, 255, 255)'],
+    ['White', 'rgb(0, 0, 0)'],
+  ]) {
+    await p.getByRole('button', { name: ink, exact: true }).click();
+    assert.equal(await paper(), color);
+    await p.click('#preview');
+    const output = p.locator('#output-stage > div');
+    assert.equal(await output.evaluate((el) => getComputedStyle(el).backgroundColor), color);
+    await p.keyboard.press('Escape');
+  }
+});
+
+test('an unsupported character is named with a plain alternative, without blaming the length', async (t) => {
+  const p = await start(t);
+  await p.fill('#name', 'Zo');
+  const rows = await p.locator('#picture text').allTextContents();
+  const over = () => p.locator('#count').evaluate((el) => el.classList.contains('over'));
+  for (const [text, message] of [
+    ['Zoë', 'ë isn’t available in ASCII. Try e'],
+    ['Zoe\u0308', 'ë isn’t available in ASCII. Try e'],
+    ['It’s', '’ isn’t available in ASCII. Try \''],
+    ['東京', '東 isn’t available in ASCII. Use English letters, numbers or punctuation.'],
+    ['Zo\u200b', 'Remove the invisible or special space to use ASCII.'],
+  ]) {
+    await p.fill('#name', text);
+    assert.equal(await p.textContent('#text-error'), message);
+    assert.equal(await over(), false);
+    assert.deepEqual(await p.locator('#picture .stale text').allTextContents(), rows);
+    assert.equal(await p.locator('#picture svg').getAttribute('aria-hidden'), 'true');
+    assert.equal(await p.textContent('#info'), 'Still showing Zo');
+    for (const id of ['action', 'copy', 'code', 'agent']) assert(await p.isDisabled('#' + id));
+  }
+  await p.fill('#name', 'A'.repeat(37));
+  assert.equal(await over(), true);
+  await p.fill('#name', 'Zoe');
+  assert.equal(await over(), false);
+  assert.equal(await p.locator('#picture .stale').count(), 0);
+  assert(await p.isEnabled('#action'));
+});
+
+test('shared links open without focusing or scrolling to a control', async (t) => {
+  const p = await start(t);
+  for (const hash of ['word', 'media', 'drift', 'custom', 'torus']) {
+    await p.goto('about:blank');
+    await p.goto(`${url}#${hash}`);
+    assert.equal(await p.evaluate(() => document.activeElement.localName), 'body', hash);
+    assert.equal(await p.evaluate(() => document.getElementById(location.hash.slice(1))), null);
+    assert.equal(await p.evaluate(() => scrollY), 0);
+  }
+});
+
+test('the code panel fits its content and keeps each copy button beside its text', async (t) => {
+  const p = await start(t);
+  for (const width of [320, 1280]) {
+    await p.setViewportSize({ width, height: 800 });
+    for (const tab of ['word', 'ring']) {
+      await p.click('#tab-' + tab);
+      if (await p.isHidden('#prompt')) await p.click('#code');
+      const layout = await p.evaluate(() => {
+        const box = (id) => document.getElementById(id).getBoundingClientRect();
+        const task = document.getElementById('task');
+        return {
+          gap: box('task').top - box('copyagent').bottom,
+          below: box('copyagent').top >= box('setup').bottom,
+          spare: task.clientHeight - task.scrollHeight,
+          fits: task.scrollHeight <= task.clientHeight + 1,
+          page: document.documentElement.scrollWidth <= innerWidth,
+        };
+      });
+      assert(layout.gap >= 0 && layout.gap < 40, JSON.stringify(layout));
+      assert(layout.below && layout.fits && layout.spare <= 1 && layout.page, JSON.stringify(layout));
+    }
+  }
+  await p.click('#agent');
+  assert(await p.locator('#task').evaluate((el) => el.clientHeight <= 460));
 });

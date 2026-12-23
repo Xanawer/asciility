@@ -1,6 +1,7 @@
 import { mountScene } from 'asciility/embed';
-// The sheet and its registration marks are editor furniture, never part of an export.
+// The paper, its feed holes and its bars are editor furniture, never part of an export.
 const sheet = document.getElementById('canvas');
+const bench = sheet.closest('.bench');
 const ruler = document.getElementById('ruler');
 const picture = document.getElementById('picture');
 const themeButton = document.getElementById('theme');
@@ -26,7 +27,8 @@ if (!document.documentElement.hasAttribute('data-override'))
 
 // Proof on white unless it falls below 4.5:1. Only let the sheet follow the
 // workspace if either stock is legible. Keep the export theme-independent.
-export function proofStock(ink) {
+// An animation export has a fixed background, so its paper always shows that one.
+export function proofStock(ink, fixed) {
   const [r, g, b] = ink
     .slice(1)
     .match(/../g)
@@ -38,8 +40,9 @@ export function proofStock(ink) {
   const white = 1.05 / (lightness + 0.05);
   const black = (lightness + 0.05) / 0.05;
   const stock = white >= 4.5 ? 'white' : 'black';
-  sheet.dataset.stock = Math.min(white, black) >= 4.5 ? 'auto' : stock;
-  sheet.style.setProperty('--ink', ink);
+  sheet.dataset.stock = !fixed && Math.min(white, black) >= 4.5 ? 'auto' : stock;
+  // The ribbon in the paper slot carries the same ink as the proof.
+  bench.style.setProperty('--ink', ink);
   return stock;
 }
 
@@ -77,8 +80,10 @@ function inspect(enabled) {
     picture.removeAttribute('tabindex');
     picture.scrollLeft = picture.scrollTop = 0;
   }
+  rulePaper();
 }
 zoom.onclick = () => inspect(!picture.classList.contains('full-size'));
+picture.addEventListener('scroll', rulePaper, { passive: true });
 picture.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && picture.classList.contains('full-size')) {
     event.stopPropagation();
@@ -86,7 +91,27 @@ picture.addEventListener('keydown', (event) => {
     zoom.focus();
   }
 });
+// Green-bar paper is ruled in bands of three print lines. Match the pitch to the
+// artwork so the bars count its rows, just as the ruler counts its columns.
+function rulePaper() {
+  const art = picture.querySelector('svg, pre');
+  if (!grid || !art) {
+    sheet.style.removeProperty('--row');
+    sheet.style.removeProperty('--first-row');
+    return;
+  }
+  const { columns, lines } = grid;
+  const box = art.getBoundingClientRect();
+  const height =
+    art.localName === 'pre'
+      ? box.height
+      : Math.min(box.height, (box.width * lines * 11) / (columns * 6));
+  const top = box.top + (box.height - height) / 2 - sheet.getBoundingClientRect().top;
+  sheet.style.setProperty('--row', `${height / lines}px`);
+  sheet.style.setProperty('--first-row', `${top}px`);
+}
 function measure() {
+  rulePaper();
   if (!grid) return;
   const { columns, lines } = grid;
   const box = picture.getBoundingClientRect();
@@ -119,5 +144,27 @@ export function setGrid(columns, lines) {
   grid = columns ? { columns, lines } : null;
   zoom.hidden = true;
   inspect(false);
-  if (grid) measure();
+  measure();
+  pin();
 }
+
+// On a phone the settings are longer than the screen. Once the artwork scrolls
+// away, keep the same live sheet in view, smaller, until the settings end. The
+// caption holds its place, so nothing on the page moves.
+const caption = sheet.nextElementSibling;
+const panel = document.getElementById('panel');
+const tall = matchMedia('(max-width: 850px) and (min-height: 600px)');
+const pinnedHeight = 132;
+function pin() {
+  const pinned =
+    tall.matches &&
+    !!grid &&
+    !picture.classList.contains('full-size') &&
+    caption.getBoundingClientRect().top < pinnedHeight &&
+    panel.getBoundingClientRect().bottom > pinnedHeight * 2;
+  if (pinned === sheet.classList.contains('pinned')) return;
+  sheet.classList.toggle('pinned', pinned);
+  document.documentElement.classList.toggle('has-pinned', pinned);
+}
+window.addEventListener('scroll', pin, { passive: true });
+window.addEventListener('resize', pin);
