@@ -107,11 +107,6 @@ button {
   padding: 0 14px;
   min-height: 44px;
 }
-/* The URL selects a design, not a scroll destination. Keep the preview and
-   theme switch in view when following a link directly to a mode or clip. */
-button:target {
-  scroll-margin-block-start: max(100vh, 740px);
-}
 button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -468,6 +463,10 @@ figure {
   border-color: currentColor;
   margin-top: 4px;
 }
+/* The last valid lettering, while the entry needs fixing. */
+#picture .stale {
+  opacity: 0.3;
+}
 #picture.full-size {
   display: flex;
   touch-action: auto;
@@ -633,7 +632,7 @@ figcaption > div {
 #type-notice,
 #progress.bad,
 #status.bad,
-#textfield:has([aria-invalid='true']) #count {
+#count.over {
   color: var(--alert);
 }
 #name[aria-invalid='true'] {
@@ -966,8 +965,19 @@ h2 {
   gap: 12px;
   margin-top: 12px;
 }
+/* Each copy key sits beside what it copies. */
+.toolbar:not(:has(> :not([hidden]))) {
+  display: none;
+}
+.code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-block: 14px 10px;
+}
 #copyagent {
-  margin-left: auto;
+  flex-shrink: 0;
 }
 #setup {
   padding: 8px 8px 8px 16px;
@@ -985,7 +995,6 @@ h2 {
   overflow-wrap: anywhere;
 }
 #instructions {
-  margin-block: 14px;
   max-width: 78ch;
 }
 #panelstatus {
@@ -1005,6 +1014,10 @@ textarea {
 textarea[wrap='soft'] {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+#task {
+  min-height: 72px;
+  max-height: clamp(240px, 46vh, 460px);
 }
 #manual textarea {
   margin-top: 12px;

@@ -61,6 +61,15 @@ function play() {
 function canExport() {
   return !!design && !(mode === 'media' && media.busy);
 }
+// Fit the box to its content. The stylesheet caps the height.
+function fitCode() {
+  const box = $('task');
+  box.style.height = 'auto';
+  box.style.height = `${box.scrollHeight + box.offsetHeight - box.clientHeight}px`;
+}
+window.addEventListener('resize', () => {
+  if (!$('prompt').hidden) fitCode();
+});
 function panel() {
   const agent = open === 'agent';
   const ready = canExport();
@@ -98,6 +107,7 @@ function panel() {
         : 'Tell your agent where to place it. The instructions include setup, code and checks.';
   $('task').wrap = agent || clip ? 'soft' : 'off';
   $('task').value = agent ? example.agent : example.code;
+  fitCode();
   $('task').scrollTop = 0;
   $('task').scrollLeft = 0;
   $('files').hidden = agent && !clip;
@@ -159,18 +169,44 @@ function paint() {
   return stock;
 }
 const limit = 36;
+let lastText = '';
+// Name the first character that cannot be drawn, with its plain form if it has one.
+function unsupported(raw) {
+  const [char] = raw.normalize('NFC').match(/[^ -~]\p{M}*/u);
+  if (/^[\p{C}\p{Z}]/u.test(char)) return 'Remove the invisible or special space to use ASCII.';
+  const punctuation = { '‘': "'", '’': "'", '“': '"', '”': '"', '–': '-', '—': '-' };
+  const plain = punctuation[char] ?? char.normalize('NFKD').replace(/\p{M}/gu, '');
+  const advice = /^[!-~]+$/.test(plain)
+    ? `Try ${plain}`
+    : 'Use English letters, numbers or punctuation.';
+  return `${char} isn’t available in ASCII. ${advice}`;
+}
+// While the entry is invalid, keep the last good artwork for reference. It is
+// dimmed, hidden from assistive technology and never exported.
+function drawStale() {
+  const { svg, columns, lines } = wordmark({ text: lastText, font: typecase.font(), color: ink });
+  const art = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
+  art.removeAttribute('role');
+  art.removeAttribute('aria-label');
+  art.setAttribute('aria-hidden', 'true');
+  art.setAttribute('class', 'stale');
+  $('picture').replaceChildren(art);
+  setGrid(columns, lines);
+  $('info').textContent = `Still showing ${lastText}`;
+}
 function drawWord(stock) {
   const input = $('name');
   const raw = input.value;
   const text = raw.trim();
   const count = raw.length;
   $('count').textContent = `${count} / ${limit}`;
+  $('count').classList.toggle('over', count > limit);
   let error = '';
   if (!text) error = 'Enter a name or short phrase.';
   else if (count > limit)
     error = `Remove ${count - limit} character${count - limit === 1 ? '' : 's'} to fit the ${limit}-character limit.`;
   else if (/[^ -~]/.test(raw))
-    error = 'Use English letters, numbers, spaces and ASCII punctuation.';
+    error = unsupported(raw);
   if (!error) {
     try {
       const options = { text, font: typecase.font(), color: ink };
@@ -185,6 +221,7 @@ function drawWord(stock) {
         new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement,
       );
       setGrid(columns, lines);
+      lastText = text;
       $('info').textContent = `${columns} columns × ${lines} rows`;
     } catch (e) {
       error = e.message;
@@ -194,8 +231,11 @@ function drawWord(stock) {
   $('text-error').textContent = error;
   if (error) {
     design = null;
-    setGrid();
-    $('info').textContent = '';
+    if (text && lastText) drawStale();
+    else {
+      setGrid();
+      $('info').textContent = '';
+    }
   }
 }
 function drawMotion(stock) {
@@ -236,7 +276,7 @@ function render() {
     missing = isClip && !media.clip;
   const stock = paint();
   for (const id of ['word', 'ring', 'media'])
-    $(id).setAttribute('aria-pressed', String(mode === id));
+    $(`tab-${id}`).setAttribute('aria-pressed', String(mode === id));
   for (const id of ['textfield', 'fontfield']) $(id).hidden = !word;
   for (const id of ['toggle', 'effectfield', 'preview', 'readout']) $(id).hidden = word || missing;
   for (const id of ['presetbar', 'densityfield']) $(id).hidden = mode !== 'ring';
@@ -273,10 +313,11 @@ function navigate(next) {
   route();
 }
 window.addEventListener('hashchange', route);
-$('word').onclick = () => navigate('word');
-$('ring').onclick = () => navigate(presetPicker.value);
-$('media').onclick = () => navigate(media.id);
-for (const k of ['drift', 'custom']) $(k).onclick = () => navigate(k);
+// Button IDs differ from the URL fragments, so a link never focuses a button.
+$('tab-word').onclick = () => navigate('word');
+$('tab-ring').onclick = () => navigate(presetPicker.value);
+$('tab-media').onclick = () => navigate(media.id);
+for (const k of ['drift', 'custom']) $(`clip-${k}`).onclick = () => navigate(k);
 for (const k of ['name', 'density', 'effect']) $(k).oninput = render;
 $('name').addEventListener('input', pica.edit);
 $('panel').addEventListener('change', (event) => {

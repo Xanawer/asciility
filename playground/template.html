@@ -41,9 +41,9 @@
         >Asciility
       </h1>
       <div class="types" role="group" aria-label="Design">
-        <button id="word" aria-pressed="true">Wordmark</button>
-        <button id="ring" aria-pressed="false">Presets</button>
-        <button id="media" aria-pressed="false">GIF / Video</button>
+        <button id="tab-word" aria-pressed="true">Wordmark</button>
+        <button id="tab-ring" aria-pressed="false">Presets</button>
+        <button id="tab-media" aria-pressed="false">GIF / Video</button>
       </div>
       <nav aria-label="Resources and appearance">
         <a href="https://github.com/Xanawer/asciility#readme">Docs</a>
@@ -157,7 +157,7 @@
           <fieldset>
             <legend>Source</legend>
             <div class="choices">
-              <button id="drift">Drift</button><button id="custom" hidden>My clip</button>
+              <button id="clip-drift">Drift</button><button id="clip-custom" hidden>My clip</button>
               <button id="import">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5" /></svg
@@ -237,10 +237,12 @@
         <div class="choices" id="targets" role="group" aria-label="Framework">
           <button id="react">React</button><button id="vanilla">JavaScript</button>
         </div>
-        <button id="copyagent">Copy for agent</button>
       </div>
       <div id="setup"><code id="install"></code><button id="copyinstall">Copy install</button></div>
-      <p id="instructions"></p>
+      <div class="code-head">
+        <p id="instructions"></p>
+        <button id="copyagent">Copy for agent</button>
+      </div>
       <textarea
         id="task"
         readonly
