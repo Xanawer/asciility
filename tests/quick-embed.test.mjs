@@ -148,7 +148,7 @@ test('offline wordmark and downloaded SVG agree; invalid text cannot export stal
 test('downloaded animation is self-contained, respects reduced motion, pauses and resumes at 320px', async (t) => {
   const p = await start(t);
   await p.click('#ring');
-  await p.selectOption('#preset', 'waves');
+  await p.getByRole('radio', { name: presets.waves }).check();
   await p.waitForURL((u) => u.hash === '#waves');
   const html = (await getFile(p, '#action')).toString();
   const dest = await p.context().newPage();
@@ -321,7 +321,7 @@ test('ink choice controls proof contrast and agent guidance, independent of the 
   assert.equal(await p.evaluate(() => document.activeElement.id), 'agent');
 });
 
-test('ruler measures the artwork, leaves registration marks clear, and fits on phones', async (t) => {
+test('ruler measures the artwork, leaves the feed holes clear, and fits on phones', async (t) => {
   const p = await start(t);
   for (const width of [320, 390, 560, 850, 851, 1360]) {
     await p.setViewportSize({ width, height: 816 });
@@ -345,6 +345,100 @@ test('ruler measures the artwork, leaves registration marks clear, and fits on p
       assert.deepEqual(result, { fits: true, accurate: true, clear: true }, `${width}: ${text}`);
     }
   }
+});
+
+test('each paper bar is three character rows tall, starting at the first row', async (t) => {
+  const p = await start(t);
+  const bars = () =>
+    p.evaluate(() => {
+      const sheet = document.querySelector('#canvas');
+      const { backgroundSize, backgroundPositionY } = getComputedStyle(sheet);
+      const top = sheet.getBoundingClientRect().top;
+      const svg = document.querySelector('#picture svg');
+      const pre = document.querySelector('#picture pre');
+      const box = pre?.getBoundingClientRect();
+      const ctm = svg?.getScreenCTM();
+      const row = box ? box.height / pre.textContent.split('\n').length : 11 * ctm.d;
+      return {
+        size: Math.abs(parseFloat(backgroundSize.split(' ')[1]) - row * 6) < 0.1,
+        start: Math.abs(parseFloat(backgroundPositionY) - ((box?.top ?? ctm.f) - top)) < 0.5,
+      };
+    });
+  for (const width of [320, 851, 1440]) {
+    await p.setViewportSize({ width, height: 900 });
+    for (const text of ['A', 'James Lim']) {
+      await p.click('#word');
+      await p.fill('#name', text);
+      assert.deepEqual(await bars(), { size: true, start: true }, `${width}: ${text}`);
+    }
+    await p.click('#ring');
+    assert.deepEqual(await bars(), { size: true, start: true }, `${width}: preset`);
+  }
+  await p.setViewportSize({ width: 320, height: 750 });
+  await p.click('#word');
+  await p.click('#zoom');
+  assert.deepEqual(await bars(), { size: true, start: true }, 'full size');
+  // A wider window ends the full-size view and changes the artwork under it.
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await p.waitForFunction(() => !document.querySelector('#picture.full-size'));
+  assert.deepEqual(await bars(), { size: true, start: true }, 'full size, then resized');
+});
+
+test('controls fit and keep their full labels at every layout width', async (t) => {
+  const p = await start(t);
+  for (const hash of ['word', 'torus', 'drift']) {
+    await p.goto(`${url}#${hash}`);
+    for (const width of [320, 375, 421, 700, 851, 900, 1099, 1100, 1240, 1399, 1400, 1440]) {
+      await p.setViewportSize({ width, height: 900 });
+      const cut = await p.evaluate(() => {
+        const range = document.createRange();
+        const wraps = (el) => {
+          range.selectNodeContents(el);
+          const ends = [...range.getClientRects()].filter((r) => r.width).map((r) => r.bottom);
+          return Math.max(...ends) - Math.min(...ends) > 12;
+        };
+        return [
+          ...(document.documentElement.scrollWidth > innerWidth ? ['page'] : []),
+          ...[...document.querySelectorAll('main .face-name, header button, #panel button')]
+            .filter((el) => el.checkVisibility() && el.textContent.trim())
+            // The small text buttons extend their hit area past the label on purpose.
+            .filter(
+              (el) =>
+                (el.scrollWidth > el.clientWidth + 1 && !el.closest('.type-actions')) ||
+                (el.localName === 'button' && wraps(el)),
+            )
+            .map((el) => el.textContent.trim()),
+        ];
+      });
+      assert.deepEqual(cut, [], `${hash} at ${width}`);
+    }
+  }
+});
+
+test('preset stills select an animation by pointer, keyboard or URL without moving the page', async (t) => {
+  const p = await start(t);
+  await p.click('#ring');
+  const tiles = p.getByRole('radio');
+  assert.equal(await tiles.count(), Object.keys(presets).length);
+  assert.equal(await p.locator('#presets svg').count(), Object.keys(presets).length);
+  assert(await p.getByRole('radio', { name: presets.torus }).isChecked());
+  await p.getByRole('radio', { name: presets.torus }).press('ArrowRight');
+  await p.waitForURL((u) => u.hash === '#waves');
+  assert.equal(await p.evaluate(() => document.activeElement.value), 'waves');
+  await p.goto(`${url}#plasma`);
+  const plasma = p.getByRole('radio', { name: presets.plasma });
+  assert(await plasma.isChecked());
+  const box = await plasma.boundingBox();
+  assert(box.x >= 0 && box.x + box.width <= 320);
+  assert.equal(await p.evaluate(() => window.scrollY), 0);
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await p.setViewportSize({ width: 375, height: 750 });
+  await p.waitForFunction(() => {
+    const tile = document.querySelector('#presets label:has(:checked)').getBoundingClientRect();
+    return tile.left >= 0 && tile.right <= innerWidth;
+  });
+  await p.goBack();
+  assert(await p.getByRole('radio', { name: presets.waves }).isChecked());
 });
 
 test('a shared mobile URL opens the requested design without hiding the theme switch', async (t) => {
@@ -434,8 +528,13 @@ test('typing triggers a short reaction, then the heart receipt takes priority an
   const p = await start(t);
   // Let the preference change reset the sprite before starting the test clock.
   // Otherwise that reset can race the first typing timer on a slow runner.
+  await p.evaluate(() => {
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    motion.addEventListener('change', () => (window.motionChanged = true), { once: true });
+    window.motionQuery = motion;
+  });
   await p.emulateMedia({ reducedMotion: 'no-preference' });
-  await p.evaluate(() => new Promise(requestAnimationFrame));
+  await p.waitForFunction(() => window.motionChanged);
   await p.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
   await p.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
   const cat = p.locator('#pica');

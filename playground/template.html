@@ -76,7 +76,7 @@
         </div>
         <figure>
           <div id="canvas">
-            <div class="registration" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <div class="registration" aria-hidden="true"><i></i><i></i></div>
             <div id="picture"></div>
             <div id="missing-clip" hidden>
               <strong>This clip isn’t here.</strong>
@@ -84,9 +84,6 @@
               <button id="restore-clip">Import clip again</button>
             </div>
             <div id="ruler" aria-hidden="true"></div>
-            <div class="control-strip" aria-hidden="true">
-              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-            </div>
           </div>
           <figcaption>
             <div class="measurements">
@@ -152,7 +149,10 @@
           <input type="file" id="font-file" hidden accept=".flf" multiple />
           <p id="font-notice" role="status" hidden></p>
         </fieldset>
-        <label id="presetbar" hidden>Preset<select id="preset"></select></label>
+        <fieldset id="presetbar" hidden>
+          <legend>Preset</legend>
+          <div id="presets"></div>
+        </fieldset>
         <div id="clipbar" hidden>
           <fieldset>
             <legend>Source</legend>
@@ -174,19 +174,21 @@
             browser.
           </p>
         </div>
-        <label id="densityfield" hidden
-          >Detail<select id="density">
-            <option value="54">Coarse (54 columns)</option>
-            <option value="78" selected>Medium (78 columns)</option>
-            <option value="108">Fine (108 columns)</option>
-          </select></label
-        >
-        <label id="effectfield" hidden
-          >Pointer effect<select id="effect">
-            <option value="on">Scatter characters</option>
-            <option value="off">None</option>
-          </select></label
-        >
+        <div class="tuning">
+          <label id="densityfield" hidden
+            >Detail<select id="density">
+              <option value="54">Coarse (54 columns)</option>
+              <option value="78" selected>Medium (78 columns)</option>
+              <option value="108">Fine (108 columns)</option>
+            </select></label
+          >
+          <label id="effectfield" hidden
+            >Pointer effect<select id="effect">
+              <option value="on">Scatter characters</option>
+              <option value="off">None</option>
+            </select></label
+          >
+        </div>
         <fieldset class="colors">
           <legend>Ink</legend>
           <label class="custom-ink" title="Choose a custom ink"
@@ -220,8 +222,8 @@
               to agent
             </button>
           </div>
+          <div id="status" role="status" aria-live="polite"></div>
         </div>
-        <div id="status" role="status" aria-live="polite"></div>
       </section>
     </main>
     <section id="prompt" aria-labelledby="heading" hidden>

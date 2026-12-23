@@ -3,6 +3,7 @@ import { mountTypecase } from './typecase.js';
 import { mountPica } from './pica.js';
 import { proofStock, setGrid, previewHtml } from './proof.js';
 import { presets } from 'asciility/presets';
+import { mountPresets } from './presets.js';
 import { sceneSource, sceneLabel } from 'asciility/embed';
 import { repel } from 'asciility/effects';
 import { clipSource } from './clip-source.js';
@@ -43,7 +44,7 @@ for (const [name, value] of Object.entries(colors)) {
   b.onclick = () => applyInk(value);
   $('inks').append(b);
 }
-for (const [id, name] of Object.entries(presets)) $('preset').add(new Option(name, id));
+const presetPicker = mountPresets($('presets'), (id) => navigate(id));
 function tell(text, error = false) {
   const inPanel = !error && !$('prompt').hidden && $('prompt').contains(document.activeElement);
   $('status').textContent = inPanel ? '' : text;
@@ -199,7 +200,7 @@ function drawWord(stock) {
 }
 function drawMotion(stock) {
   const isClip = mode === 'media';
-  const id = isClip ? media.id : $('preset').value;
+  const id = isClip ? media.id : presetPicker.value;
   const options = {
     ...(isClip
       ? { clip: media.clip, label: id === 'drift' ? 'Drifting jellyfish' : 'Converted ASCII clip' }
@@ -243,6 +244,7 @@ function render() {
   if (isClip) media.display();
   $('restore-clip').disabled = media.busy;
   $('canvas').classList.toggle('motion', !word);
+  if (mode === 'ring') presetPicker.show();
   $('actionLabel').textContent = word ? 'Download SVG' : 'Download HTML';
   $('missing-clip').hidden = !missing;
   $('advice').hidden = missing;
@@ -257,7 +259,7 @@ function route() {
   const hash = location.hash.slice(1);
   if (Object.hasOwn(presets, hash)) {
     mode = 'ring';
-    $('preset').value = hash;
+    presetPicker.value = hash;
   } else if (hash === 'drift' || hash === 'custom' || hash === 'media') {
     mode = 'media';
     media.select(hash);
@@ -272,14 +274,13 @@ function navigate(next) {
 }
 window.addEventListener('hashchange', route);
 $('word').onclick = () => navigate('word');
-$('ring').onclick = () => navigate($('preset').value);
+$('ring').onclick = () => navigate(presetPicker.value);
 $('media').onclick = () => navigate(media.id);
-$('preset').onchange = () => navigate($('preset').value);
 for (const k of ['drift', 'custom']) $(k).onclick = () => navigate(k);
 for (const k of ['name', 'density', 'effect']) $(k).oninput = render;
 $('name').addEventListener('input', pica.edit);
 $('panel').addEventListener('change', (event) => {
-  if (event.target.matches('select, input[type=color]')) pica.edit();
+  if (event.target.matches('select, input[type=color], [name=preset]')) pica.edit();
 });
 $('inks').addEventListener('click', pica.edit);
 $('toggle').onclick = () => {
